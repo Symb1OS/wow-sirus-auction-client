@@ -1,0 +1,1 @@
+java -Dserver=localhost -Dport=8080 -Dauction.path="C:\\games\\Sirus\\game\\World of Warcraft Sirus\\WTF\\Account\\SKATEBOARD911\\SavedVariables\\Auctionator.lua" -Dschedule.price=60 -Dschedule.history=60 -classpath target\wow-circle-auction-client.jar;target\libs\* ru.namibios.Application
