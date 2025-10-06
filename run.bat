@@ -16,4 +16,4 @@ set PRICE_SCHEDULE=300
 :: комментарий
 set HISTORY_SCHEDULE=300
 
-java -Dip=%SERVER_IP% -Dport=%SERVER_PORT% -Dauction.path="%AUCTION_PATH%" -Dschedule.price=%PRICE_SCHEDULE% -Dschedule.history=%HISTORY_SCHEDULE% -classpath target\wow-circle-auction-client.jar;target\libs\* ru.namibios.Application
+java -Dip=%SERVER_IP% -Dport=%SERVER_PORT% -Dauction.path="%AUCTION_PATH%" -Dschedule.price=%PRICE_SCHEDULE% -Dschedule.history=%HISTORY_SCHEDULE% -classpath wow-circle-auction-client.jar;libs\* ru.namibios.Application
