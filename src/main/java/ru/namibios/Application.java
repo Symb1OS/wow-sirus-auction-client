@@ -36,13 +36,13 @@ public class Application {
 
         try (ScheduledExecutorService scheduledExecutorService = Executors.newScheduledThreadPool(2)) {
             scheduledExecutorService.scheduleAtFixedRate(
-                    new Task("price", auctionFilePath, HttpService::uploadPrice),
+                    new SynchronizationTask("price", auctionFilePath, HttpService::uploadPrice),
                     0,
                     schedulePriceDelay,
                     TimeUnit.SECONDS);
 
             scheduledExecutorService.scheduleAtFixedRate(
-                    new Task("posting history",auctionFilePath, HttpService::uploadHistory),
+                    new SynchronizationTask("posting history", auctionFilePath, HttpService::uploadHistory),
                     0,
                     scheduleHistoryDelay,
                     TimeUnit.SECONDS);

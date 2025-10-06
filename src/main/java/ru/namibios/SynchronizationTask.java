@@ -6,14 +6,14 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 
 @Slf4j
-public class Task implements Runnable {
+public class SynchronizationTask implements Runnable {
 
     private final String name;
     private final String filename;
     private final Processor processor;
     private final HttpService httpService;
 
-    public Task(String name, String filename, Processor processor) {
+    public SynchronizationTask(String name, String filename, Processor processor) {
         this.name = name;
         this.httpService = new HttpService();
         this.filename = filename;
