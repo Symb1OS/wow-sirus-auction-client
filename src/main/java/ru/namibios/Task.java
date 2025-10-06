@@ -6,31 +6,33 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 
 @Slf4j
-public class SynchronizationHistoryTask implements Runnable {
+public class Task implements Runnable {
 
+    private final String name;
     private final String filename;
+    private final Processor processor;
     private final HttpService httpService;
 
-    public SynchronizationHistoryTask(String filename) {
-        this.filename = filename;
+    public Task(String name, String filename, Processor processor) {
+        this.name = name;
         this.httpService = new HttpService();
+        this.filename = filename;
+        this.processor = processor;
     }
 
     @Override
     public void run() {
-        log.info("start synchronization history task");
         try {
-
+            log.info("start {} synchronization", name);
             byte[] bytes = Files.readAllBytes(Paths.get(filename));
 
-            Integer status = httpService.uploadHistory(bytes);
+            Integer status = processor.request(httpService, bytes);
             if (status == 200) {
                 log.info("synchronization success");
             }
-
         } catch (Exception e) {
             log.error("", e);
         }
-        log.info("end synchronization history task");
+        log.info("end {} synchronization", name);
     }
 }
