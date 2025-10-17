@@ -27,9 +27,13 @@ public class SynchronizationTask implements Runnable {
             byte[] bytes = Files.readAllBytes(Paths.get(filename));
 
             Integer status = processor.request(httpService, bytes);
-            if (status == 200) {
-                log.info("synchronization success");
+            if (status == null || status != 200) {
+                log.error("synchronization failed");
+                return;
             }
+
+            log.info("synchronization success");
+
         } catch (Exception e) {
             log.error("", e);
         }

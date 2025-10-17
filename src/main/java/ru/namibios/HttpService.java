@@ -3,9 +3,13 @@ package ru.namibios;
 import lombok.extern.slf4j.Slf4j;
 
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 public class HttpService {
@@ -13,13 +17,65 @@ public class HttpService {
     private static final String PRICE_IMPORT_URL = "http://%s:%s/synchronization/price";
     private static final String HISTORY_IMPORT_URL = "http://%s:%s/synchronization/history";
 
-    private Integer send(String url, byte[] bytes) {
+    private static final String TOKEN_URL = "http://namibios.ru:8888/realms/auctionator/protocol/openid-connect/token";
+
+    private String bearer;
+
+    private String getBearerToken() {
         try (HttpClient client = HttpClient.newHttpClient()) {
 
+            Map<String, String> params = Map.of(
+                    "client_id", "syncronization",
+                    "client_secret", "UPG65Q7bDuJbPt1V3vjkKPz6a3QSMWWa",
+                    "scope", "openid",
+                    "grant_type", "client_credentials"
+            );
+
+            String form = params.entrySet().stream()
+                    .map(e -> URLEncoder.encode(e.getKey(), StandardCharsets.UTF_8) + "=" +
+                            URLEncoder.encode(e.getValue(), StandardCharsets.UTF_8))
+                    .collect(Collectors.joining("&"));
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(TOKEN_URL))
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString(form))
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+
+            if (response.statusCode() != 200) {
+                log.error("Failed to get token, status: {}", response.statusCode());
+                return null;
+            }
+
+            return extractAccessToken(response.body());
+
+        } catch (Exception e) {
+            log.error("Error getting token", e);
+        }
+
+        return null;
+    }
+
+    private String extractAccessToken(String body) {
+        int start = body.indexOf("\"access_token\":\"") + 16;
+        int end = body.indexOf("\"", start);
+
+        return body.substring(start, end);
+    }
+
+    private Integer send(String url, byte[] bytes) {
+
+        if (bearer == null) {
+            bearer = getBearerToken();
+        }
+
+        try (HttpClient client = HttpClient.newHttpClient()) {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .header("user", "symbios")
                     .header("Content-Type", "application/octet-stream")
+                    .header("Authorization", "Bearer " + bearer)
                     .POST(HttpRequest.BodyPublishers.ofByteArray(bytes))
                     .build();
 
