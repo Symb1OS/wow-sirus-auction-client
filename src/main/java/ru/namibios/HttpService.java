@@ -8,6 +8,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -17,7 +18,7 @@ public class HttpService {
     private static final String PRICE_IMPORT_URL = "http://%s:%s/synchronization/price";
     private static final String HISTORY_IMPORT_URL = "http://%s:%s/synchronization/history";
 
-    private static final String TOKEN_URL = "http://namibios.ru/realms/auctionator/protocol/openid-connect/token";
+    private static final String TOKEN_URL = "http://namibios.ru:80/realms/auctionator/protocol/openid-connect/token";
 
     private String bearer;
 
@@ -37,6 +38,8 @@ public class HttpService {
                     .collect(Collectors.joining("&"));
 
             HttpRequest request = HttpRequest.newBuilder()
+                    .version(HttpClient.Version.HTTP_1_1)
+                    .timeout(Duration.ofSeconds(10))
                     .uri(URI.create(TOKEN_URL))
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(form))
