@@ -96,14 +96,14 @@ public class HttpService {
     public Integer uploadPrice(byte[] bytes) {
         return send(
                 String.format(PRICE_IMPORT_URL,
-                        System.getProperty("ip"),
+                        System.getProperty("host"),
                         System.getProperty("port")),
                 bytes);
     }
 
     public Integer uploadHistory(byte[] bytes) {
         return send(String.format(HISTORY_IMPORT_URL,
-                System.getProperty("ip"),
+                System.getProperty("host"),
                 System.getProperty("port")),
                 bytes);
     }

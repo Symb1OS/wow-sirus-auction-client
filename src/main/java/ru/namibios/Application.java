@@ -14,14 +14,14 @@ public class Application {
 
         log.info("Start program..");
 
-        String ip = System.getProperty("ip");
-        log.info("ip: {}", ip);
+        String host = System.getProperty("host");
+        log.info("host: {}", host);
 
         String port = System.getProperty("port");
         log.info("port: {}", port);
 
-        if (!ping(ip, port)) {
-            log.error("{}:{} is not responding", ip, port);
+        if (!ping(host, port)) {
+            log.error("{}:{} is not responding", host, port);
             return;
         }
 
@@ -56,8 +56,8 @@ public class Application {
         log.info("End program..");
     }
 
-    public static boolean ping(String server, String port) {
-        try (Socket socket = new Socket(server, Integer.parseInt(port))) {
+    public static boolean ping(String host, String port) {
+        try (Socket socket = new Socket(host, Integer.parseInt(port))) {
             return socket.isConnected();
         } catch (Exception e) {
             return false;
