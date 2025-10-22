@@ -18,7 +18,7 @@ public class HttpService {
     private static final String PRICE_IMPORT_URL = "http://%s:%s/synchronization/price";
     private static final String HISTORY_IMPORT_URL = "http://%s:%s/synchronization/history";
 
-    private static final String TOKEN_URL = "http://namibios.ru:80/realms/auctionator/protocol/openid-connect/token";
+    private static final String TOKEN_URL = "http://namibios.ru/realms/auctionator/protocol/openid-connect/token";
 
     private String bearer;
 
