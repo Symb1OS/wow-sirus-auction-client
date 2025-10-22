@@ -18,7 +18,7 @@ public class HttpService {
     private static final String PRICE_IMPORT_URL = "http://%s:%s/synchronization/price";
     private static final String HISTORY_IMPORT_URL = "http://%s:%s/synchronization/history";
 
-    private static final String TOKEN_URL = "http://namibios.ru/realms/auctionator/protocol/openid-connect/token";
+    private static final String TOKEN_URL = "http://keycloak.namibios.ru/realms/auctionator/protocol/openid-connect/token";
 
     private String bearer;
 
@@ -99,15 +99,15 @@ public class HttpService {
     public Integer uploadPrice(byte[] bytes) {
         return send(
                 String.format(PRICE_IMPORT_URL,
-                        System.getProperty("host"),
-                        System.getProperty("port")),
+                        Config.getInstance().getHost(),
+                        Config.getInstance().getPort()),
                 bytes);
     }
 
     public Integer uploadHistory(byte[] bytes) {
         return send(String.format(HISTORY_IMPORT_URL,
-                System.getProperty("host"),
-                System.getProperty("port")),
+                        Config.getInstance().getHost(),
+                        Config.getInstance().getPort()),
                 bytes);
     }
 }
