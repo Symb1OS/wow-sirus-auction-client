@@ -2,10 +2,10 @@
 setlocal
 
 :: комментарий
-set SERVER_IP=localhost
+set SERVER_IP=namibios.ru
 
 :: комментарий
-set SERVER_PORT=8080
+set SERVER_PORT=80
 
 :: комментарий
 set AUCTION_PATH=C:\games\Sirus\game\World of Warcraft Sirus\WTF\Account\SKATEBOARD911\SavedVariables\Auctionator.lua
