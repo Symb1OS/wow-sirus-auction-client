@@ -1,5 +1,7 @@
 package ru.namibios;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 
 import java.net.URI;
@@ -19,6 +21,8 @@ public class HttpService {
     private static final String HISTORY_IMPORT_URL = "http://%s:%s/synchronization/history";
 
     private static final String TOKEN_URL = "http://keycloak.namibios.ru/realms/auctionator/protocol/openid-connect/token";
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     private String bearer;
 
@@ -62,10 +66,13 @@ public class HttpService {
     }
 
     private String extractAccessToken(String body) {
-        int start = body.indexOf("\"access_token\":\"") + 16;
-        int end = body.indexOf("\"", start);
-
-        return body.substring(start, end);
+        try {
+            Map<String, Object> responseMap = objectMapper.readValue(body, new TypeReference<>() {});
+            return (String) responseMap.get("access_token");
+        } catch (Exception e) {
+            log.error("Error parsing token response", e);
+            return null;
+        }
     }
 
     private Integer send(String url, byte[] bytes) {
