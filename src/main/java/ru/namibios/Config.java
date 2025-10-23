@@ -37,13 +37,13 @@ public class Config {
         }
 
         String schedulePriceDelay = System.getProperty("schedule.price");
-        if (schedulePriceDelay == null) {
+        if (schedulePriceDelay == null || schedulePriceDelay.isEmpty()) {
             log.error(MessageError.SCHEDULE_PRICE_DELAY);
             throw new RuntimeException();
         }
 
         String scheduleHistoryDelay = System.getProperty("schedule.history");
-        if (scheduleHistoryDelay == null) {
+        if (scheduleHistoryDelay == null || scheduleHistoryDelay.isEmpty()) {
             log.error(MessageError.SCHEDULE_HISTORY_DELAY);
             throw new RuntimeException();
         }
