@@ -1,19 +1,21 @@
 @echo off
 setlocal
 
-:: комментарий
 set SERVER_IP=namibios.ru
 
-:: комментарий
 set SERVER_PORT=80
 
-:: комментарий
+:: Путь до Auctionator.lua
 set AUCTION_PATH=C:\games\Sirus\game\World of Warcraft Sirus\WTF\Account\SKATEBOARD911\SavedVariables\Auctionator.lua
 
-:: комментарий
+:: Как часто синхронизироть цены.
+:: Время задержки указывается в секундах.
+:: По умолчанию 300 секунд = 5 минут.
 set PRICE_SCHEDULE=300
 
-:: комментарий
+:: Как часто синхронизироть выставленные лоты.
+:: Время задержки указывается в секундах.
+:: По умолчанию 300 секунд = 5 минут.
 set HISTORY_SCHEDULE=300
 
 java -Dhost=%SERVER_IP% -Dport=%SERVER_PORT% -Dauction.path="%AUCTION_PATH%" -Dschedule.price=%PRICE_SCHEDULE% -Dschedule.history=%HISTORY_SCHEDULE% -classpath wow-circle-auction-client.jar;libs\* ru.namibios.Application
