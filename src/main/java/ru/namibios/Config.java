@@ -18,11 +18,41 @@ public class Config {
     private final Long scheduleHistoryDelay;
 
     private Config() {
-        this.host = System.getProperty("host");
-        this.port = Integer.parseInt(System.getProperty("port"));
-        this.path = System.getProperty("auction.path");
-        this.schedulePriceDelay = Long.parseLong(System.getProperty("schedule.price"));
-        this.scheduleHistoryDelay = Long.parseLong(System.getProperty("schedule.history"));
+        String host = System.getProperty("host");
+        if (host == null || host.isEmpty() ) {
+            log.error(MessageError.HOST);
+            throw new RuntimeException();
+        }
+
+        String port = System.getProperty("port");
+        if (port == null || port.isEmpty()) {
+            log.error(MessageError.PORT);
+            throw new RuntimeException();
+        }
+
+        String path = System.getProperty("auction.path");
+        if (path == null || path.isEmpty()) {
+            log.error(MessageError.PATH);
+            throw new RuntimeException();
+        }
+
+        String schedulePriceDelay = System.getProperty("schedule.price");
+        if (schedulePriceDelay == null) {
+            log.error(MessageError.SCHEDULE_PRICE_DELAY);
+            throw new RuntimeException();
+        }
+
+        String scheduleHistoryDelay = System.getProperty("schedule.history");
+        if (scheduleHistoryDelay == null) {
+            log.error(MessageError.SCHEDULE_HISTORY_DELAY);
+            throw new RuntimeException();
+        }
+
+        this.host = host;
+        this.port = Integer.parseInt(port);
+        this.path = path;
+        this.schedulePriceDelay = Long.parseLong(schedulePriceDelay);
+        this.scheduleHistoryDelay = Long.parseLong(scheduleHistoryDelay);
     }
 
     public static Config getInstance() {
