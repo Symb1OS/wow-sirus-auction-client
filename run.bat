@@ -18,4 +18,9 @@ set PRICE_SCHEDULE=300
 :: По умолчанию 300 секунд = 5 минут.
 set HISTORY_SCHEDULE=300
 
-java -Dhost=%SERVER_IP% -Dport=%SERVER_PORT% -Dauction.path="%AUCTION_PATH%" -Dschedule.price=%PRICE_SCHEDULE% -Dschedule.history=%HISTORY_SCHEDULE% -classpath wow-circle-auction-client.jar;libs\* ru.namibios.Application
+java -Dhost=%SERVER_IP% ^
+    -Dport=%SERVER_PORT% ^
+    -Dauction.path="%AUCTION_PATH%" ^
+    -Dschedule.price=%PRICE_SCHEDULE% ^
+    -Dschedule.history=%HISTORY_SCHEDULE% ^
+    -classpath wow-circle-auction-client.jar;libs\* ru.namibios.Application
