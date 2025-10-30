@@ -11,6 +11,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -81,11 +83,16 @@ public class HttpService {
             bearer = getBearerToken();
         }
 
+        String zone = ZoneId.systemDefault().toString();
+        String offset = OffsetDateTime.now().getOffset().toString();
+
         try (HttpClient client = HttpClient.newHttpClient()) {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
                     .header("Content-Type", "application/octet-stream")
                     .header("Authorization", "Bearer " + bearer)
+                    .header("Zone-Id", zone)
+                    .header("Zone-Offset", offset)
                     .POST(HttpRequest.BodyPublishers.ofByteArray(bytes))
                     .build();
 
