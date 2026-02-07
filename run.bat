@@ -3,9 +3,9 @@ setlocal
 
 set SERVER_IP=namibios.ru
 
-set SERVER_PORT=80
+set SERVER_PORT=443
 
-:: Путь до Auctionator.lua
+:: заменить на своё
 set AUCTION_PATH=C:\games\Sirus\game\World of Warcraft Sirus\WTF\Account\SKATEBOARD911\SavedVariables\Auctionator.lua
 
 :: Как часто синхронизироть цены.
@@ -23,4 +23,5 @@ java -Dhost=%SERVER_IP% ^
     -Dauction.path="%AUCTION_PATH%" ^
     -Dschedule.price=%PRICE_SCHEDULE% ^
     -Dschedule.history=%HISTORY_SCHEDULE% ^
-    -classpath wow-circle-auction-client.jar;libs\* ru.namibios.Application
+    -classpath wow-circle-auction-client.jar;libs\* ^
+    ru.namibios.Application

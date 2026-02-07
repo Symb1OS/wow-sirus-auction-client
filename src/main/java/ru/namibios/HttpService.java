@@ -19,10 +19,10 @@ import java.util.stream.Collectors;
 @Slf4j
 public class HttpService {
 
-    private static final String PRICE_IMPORT_URL = "http://%s:%s/synchronization/price";
-    private static final String HISTORY_IMPORT_URL = "http://%s:%s/synchronization/history";
+    private static final String PRICE_IMPORT_URL = "https://%s:%s/synchronization/price";
+    private static final String HISTORY_IMPORT_URL = "https://%s:%s/synchronization/history";
 
-    private static final String TOKEN_URL = "http://keycloak.namibios.ru/realms/auctionator/protocol/openid-connect/token";
+    private static final String TOKEN_URL = "https://keycloak.namibios.ru/realms/auctionator/protocol/openid-connect/token";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -33,8 +33,8 @@ public class HttpService {
 
             Map<String, String> params = Map.of(
                     "client_id", "syncronization",
-                    "client_secret", "UPG65Q7bDuJbPt1V3vjkKPz6a3QSMWWa",
-                    "scope", "openid",
+                    "client_secret", "OonUgvZd5LX4sSO05PCYeLHrVsjuxvUT",
+                    "scope", "sync",
                     "grant_type", "client_credentials"
             );
 
