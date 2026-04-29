@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Arrays;
 
 @Slf4j
 public class SynchronizationTask implements Runnable {
@@ -27,12 +28,12 @@ public class SynchronizationTask implements Runnable {
             byte[] bytes = Files.readAllBytes(Paths.get(filename));
 
             Integer status = processor.request(httpService, bytes);
-            if (status == null || status != 200) {
-                log.error("synchronization failed");
+            if (status != null && (Arrays.asList(200, 409).contains(status))) {
+                log.info("synchronization success");
                 return;
             }
 
-            log.info("synchronization success");
+            log.error("synchronization failed");
 
         } catch (Exception e) {
             log.error("", e);

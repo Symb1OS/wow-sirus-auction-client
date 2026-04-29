@@ -91,6 +91,7 @@ public class HttpService {
                     .uri(URI.create(url))
                     .header("Content-Type", "application/octet-stream")
                     .header("Authorization", "Bearer " + bearer)
+                    .header("Key", Config.getInstance().getKey())
                     .header("Zone-Id", zone)
                     .header("Zone-Offset", offset)
                     .POST(HttpRequest.BodyPublishers.ofByteArray(bytes))
@@ -99,7 +100,7 @@ public class HttpService {
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
             int statusCode = response.statusCode();
-            log.debug("{} response status: {}", url, statusCode);
+            log.debug("{} response status: {}, message: {}", url, statusCode, response.body());
 
             return statusCode;
 

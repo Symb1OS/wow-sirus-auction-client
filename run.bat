@@ -5,8 +5,12 @@ set SERVER_IP=namibios.ru
 
 set SERVER_PORT=443
 
-:: заменить на своё
-set AUCTION_PATH=C:\games\Sirus\game\World of Warcraft Sirus\WTF\Account\SKATEBOARD911\SavedVariables\Auctionator.lua
+:: Заменить на своё
+:: Ключ можно получить в личном кабинете пользователя, в разделе Настройки > Синхронизация аукциона.
+set KEY=
+
+:: Заменить на своё
+set AUCTION_PATH=C:\World of Warcraft Sirus\WTF\Account\SKATEBOARD911\SavedVariables\Auctionator.lua
 
 :: Как часто синхронизироть цены.
 :: Время задержки указывается в секундах.
@@ -20,6 +24,7 @@ set HISTORY_SCHEDULE=300
 
 java -Dhost=%SERVER_IP% ^
     -Dport=%SERVER_PORT% ^
+    -Dkey=%KEY% ^
     -Dauction.path="%AUCTION_PATH%" ^
     -Dschedule.price=%PRICE_SCHEDULE% ^
     -Dschedule.history=%HISTORY_SCHEDULE% ^

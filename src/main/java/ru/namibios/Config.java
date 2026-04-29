@@ -11,6 +11,7 @@ public class Config {
 
     private final String host;
     private final Integer port;
+    private final String key;
 
     private final String path;
 
@@ -36,6 +37,12 @@ public class Config {
             throw new RuntimeException();
         }
 
+        String key = System.getProperty("key");
+        if (key == null || key.isEmpty()) {
+            log.error(MessageError.KEY);
+            throw new RuntimeException();
+        }
+
         String schedulePriceDelay = System.getProperty("schedule.price");
         if (schedulePriceDelay == null || schedulePriceDelay.isEmpty()) {
             log.error(MessageError.SCHEDULE_PRICE_DELAY);
@@ -50,6 +57,7 @@ public class Config {
 
         this.host = host;
         this.port = Integer.parseInt(port);
+        this.key = key;
         this.path = path;
         this.schedulePriceDelay = Long.parseLong(schedulePriceDelay);
         this.scheduleHistoryDelay = Long.parseLong(scheduleHistoryDelay);
@@ -62,6 +70,7 @@ public class Config {
     public void print() {
         log.info("host: {}", host);
         log.info("port: {}", port);
+        log.info("key: {}", "installed");
         log.info("auction file path: {}", path);
         log.info("schedulePriceDelay: {} seconds", schedulePriceDelay);
         log.info("scheduleHistoryDelay: {} seconds", scheduleHistoryDelay);
