@@ -10,7 +10,7 @@ set SERVER_PORT=443
 set KEY=
 
 :: Заменить на своё
-set AUCTION_PATH=C:\World of Warcraft Sirus\WTF\Account\SKATEBOARD911\SavedVariables\Auctionator.lua
+set AUCTION_PATH=C:\World of Warcraft Sirus\WTF\Account\ACCOUNT_NAME\SavedVariables\Auctionator.lua
 
 :: Как часто синхронизироть цены.
 :: Время задержки указывается в секундах.
