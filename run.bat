@@ -3,7 +3,7 @@ setlocal
 chcp 65001 >nul
 
 echo ========================================
-echo  WoW Sirus Auction Sync — клиент синхронизации
+echo  WoW Sirus Auction Client — клиент синхронизации
 echo ========================================
 echo.
 
@@ -37,7 +37,7 @@ java -Dhost=%SERVER_IP% ^
     -Dauction.path="%AUCTION_PATH%" ^
     -Dschedule.price=%PRICE_SCHEDULE% ^
     -Dschedule.history=%HISTORY_SCHEDULE% ^
-    -classpath wow-circle-auction-client.jar;libs\* ^
+    -classpath wow-sirus-auction-client.jar;libs\* ^
     ru.namibios.Application
 
 echo.
