@@ -1,5 +1,13 @@
 @echo off
 setlocal
+chcp 65001 >nul
+
+echo ========================================
+echo  WoW Auction Sync — клиент синхронизации
+echo ========================================
+echo.
+
+set JAVA_HOME=..\..\jre\jdk-21
 
 set SERVER_IP=namibios.ru
 
@@ -10,7 +18,8 @@ set SERVER_PORT=443
 set KEY=
 
 :: Заменить на своё
-set AUCTION_PATH=C:\World of Warcraft Sirus\WTF\Account\ACCOUNT_NAME\SavedVariables\Auctionator.lua
+:: C:\World of Warcraft Sirus\WTF\Account\ACCOUNT_NAME\SavedVariables\Auctionator.lua
+set AUCTION_PATH=
 
 :: Как часто синхронизироть цены.
 :: Время задержки указывается в секундах.
