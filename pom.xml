@@ -95,6 +95,7 @@
                                     <directory>./</directory>
                                     <includes>
                                         <include>run.bat</include>
+                                        <include>README.txt</include>
                                     </includes>
                                 </resource>
                             </resources>
