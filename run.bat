@@ -7,7 +7,7 @@ echo  WoW Auction Sync — клиент синхронизации
 echo ========================================
 echo.
 
-set JAVA_HOME=..\..\jre\jdk-21
+set JAVA_HOME=..\..\jre\jdk-21.0.11+10-jre
 
 set SERVER_IP=namibios.ru
 
