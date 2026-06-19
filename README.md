@@ -1,6 +1,6 @@
 # WoW Sirus Auction Client
 
-Клиент для синхронизации данных Auctionator с сервисом аналитики для серверов **Sirus** — **[namibios.ru - WoW Auction Analytics](https://namibios.ru)**.
+Клиент для автоматической синхронизации данных Auctionator с сервисом аналитики аукциона для серверов **Sirus** — **[namibios.ru - WoW Auction Analytics](https://namibios.ru)**.
 
 ---
 
