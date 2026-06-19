@@ -11,7 +11,7 @@
     <fileSets>
 
         <fileSet>
-            <directory>target/wow-circle-auction-client</directory>
+            <directory>target/wow-sirus-auction-client</directory>
             <outputDirectory>\</outputDirectory>
         </fileSet>
 
