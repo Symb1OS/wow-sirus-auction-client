@@ -3,7 +3,7 @@ setlocal
 chcp 65001 >nul
 
 echo ========================================
-echo  WoW Auction Sync — клиент синхронизации
+echo  WoW Sirus Auction Sync — клиент синхронизации
 echo ========================================
 echo.
 
@@ -39,3 +39,7 @@ java -Dhost=%SERVER_IP% ^
     -Dschedule.history=%HISTORY_SCHEDULE% ^
     -classpath wow-circle-auction-client.jar;libs\* ^
     ru.namibios.Application
+
+echo.
+echo Нажмите любую клавишу для выхода...
+pause >nul
