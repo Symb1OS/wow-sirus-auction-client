@@ -6,7 +6,7 @@
 
     <groupId>ru.namibios</groupId>
     <artifactId>wow-sirus-auction-client</artifactId>
-    <version>1.0.2</version>
+    <version>1.0.3</version>
 
     <properties>
         <java.version>21</java.version>
