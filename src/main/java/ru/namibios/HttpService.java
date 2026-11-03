@@ -22,7 +22,7 @@ public class HttpService {
         String offset = OffsetDateTime.now().getOffset().toString();
 
         try (HttpClient client = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(30))
+                .connectTimeout(Duration.ofSeconds(60))
                 .build()) {
 
             HttpRequest request = HttpRequest.newBuilder()
