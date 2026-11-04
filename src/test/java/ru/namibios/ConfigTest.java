@@ -13,6 +13,7 @@ import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -243,6 +244,18 @@ class ConfigTest {
         Config config = Config.defaults().withUserSettings("key", gameFolder.toString(), ACCOUNT, "300", "300");
 
         assertTrue(config.validate().isEmpty());
+    }
+
+    @Test
+    void equals_comparesTheValuesNotTheIdentity() throws IOException {
+        Path gameFolder = gameFolder(ACCOUNT);
+
+        Config edited = Config.defaults().withUserSettings("key", gameFolder.toString(), ACCOUNT, "300", "300");
+        Config sameValues = Config.defaults().withUserSettings("key", gameFolder.toString(), ACCOUNT, "300", "300");
+        Config otherInterval = Config.defaults().withUserSettings("key", gameFolder.toString(), ACCOUNT, "600", "300");
+
+        assertEquals(sameValues, edited);
+        assertNotEquals(otherInterval, edited);
     }
 
     /** Builds a game folder holding an auction file for each of the given accounts. */
