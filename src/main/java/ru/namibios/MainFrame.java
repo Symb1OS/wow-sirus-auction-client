@@ -200,7 +200,7 @@ public class MainFrame implements SyncStatusListener {
      * A wrong key or a tariff without synchronization is otherwise visible only in the console.
      */
     private void showSyncError(String message) {
-        String reason = message == null || message.isBlank() ? MessageError.SYNC_FAILED : message;
+        String reason = failureReason(message);
 
         onEventDispatchThread(() -> {
             syncError = reason;
@@ -289,14 +289,19 @@ public class MainFrame implements SyncStatusListener {
 
     private String result(SyncOutcome outcome) {
         if (!outcome.success()) {
-            String reason = outcome.message() == null || outcome.message().isBlank()
-                    ? MessageError.SYNC_FAILED
-                    : outcome.message();
-            return MessageError.SYNC_FAILURE_PREFIX + reason;
+            return MessageError.SYNC_FAILURE_PREFIX + failureReason(outcome.message());
         }
         return outcome.status() == null
                 ? MessageError.SYNC_SUCCESS
                 : MessageError.SYNC_SUCCESS + " (HTTP " + outcome.status() + ")";
+    }
+
+    /**
+     * The reason to show for a failed synchronization: what the server said, or a generic message when
+     * it said nothing. Stated once, so the red error area and the scrolling log cannot drift apart.
+     */
+    private static String failureReason(String message) {
+        return message == null || message.isBlank() ? MessageError.SYNC_FAILED : message;
     }
 
     /**
