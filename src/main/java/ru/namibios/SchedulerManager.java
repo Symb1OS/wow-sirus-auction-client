@@ -34,8 +34,8 @@ public class SchedulerManager {
     public synchronized void start(Config config) {
         stop();
 
-        long priceDelay = delay(config.getSchedulePriceDelay());
-        long historyDelay = delay(config.getScheduleHistoryDelay());
+        long priceDelay = Config.delayOrDefault(config.getSchedulePriceDelay());
+        long historyDelay = Config.delayOrDefault(config.getScheduleHistoryDelay());
 
         executor = Executors.newScheduledThreadPool(POOL_SIZE);
         // The initial delay equals the interval: arming or restarting the schedule never sends
@@ -85,9 +85,5 @@ public class SchedulerManager {
 
     private SynchronizationTask historyTask() {
         return new SynchronizationTask(HISTORY_STREAM, HISTORY_LABEL, HttpService::uploadHistory, listener);
-    }
-
-    private static long delay(Long value) {
-        return value == null ? Config.DEFAULT_SCHEDULE_DELAY : value;
     }
 }

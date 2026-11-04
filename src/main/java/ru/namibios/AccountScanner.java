@@ -28,6 +28,18 @@ public class AccountScanner {
     /** A game folder together with the name of one account inside it. */
     public record GameAccount(String gamePath, String account) { }
 
+    /**
+     * What a folder turned out to hold, gathered in one look at the disk: whether it is a game folder at
+     * all (it holds {@code WTF\Account}) and which accounts inside already have a scan. The window reads
+     * the folder once into this and hands it to {@link Config}, so the settings can be checked on every
+     * committed edit - on the event dispatch thread, while the user types - without touching the disk.
+     */
+    public record FolderScan(boolean hasAccountDirectory, List<String> accounts) {
+
+        /** No accounts, because the folder is not a game folder or none has been looked at yet. */
+        public static final FolderScan EMPTY = new FolderScan(false, List.of());
+    }
+
     private AccountScanner() {
     }
 
@@ -64,15 +76,25 @@ public class AccountScanner {
     }
 
     /**
-     * The accounts that already hold the auction file, sorted by name. Accounts without it are left
-     * out: the addon is either not installed there or no scan has been made yet.
+     * Reads the folder the user pointed at once: walks up to the game folder (any level of the
+     * installation is accepted) and lists the accounts that already hold a scan. The two facts travel
+     * together, so the window can fill the account list and validate the settings from the same look.
      */
-    public static List<String> findAccounts(Path gameFolder) {
-        Path accountDir = accountDirectory(gameFolder);
+    public static FolderScan scan(Path chosen) {
+        Path accountDir = accountDirectory(toGameFolder(chosen));
         if (accountDir == null || !Files.isDirectory(accountDir)) {
-            return List.of();
+            return FolderScan.EMPTY;
         }
 
+        return new FolderScan(true, listAccounts(accountDir));
+    }
+
+    /**
+     * The accounts inside the account directory that already hold the auction file, sorted by name.
+     * Accounts without it are left out: the addon is either not installed there or no scan has been
+     * made yet. The directory is known to exist - {@link #scan(Path)} checked that.
+     */
+    private static List<String> listAccounts(Path accountDir) {
         try (Stream<Path> entries = Files.list(accountDir)) {
             return entries
                     .filter(Files::isDirectory)

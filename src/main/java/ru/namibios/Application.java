@@ -2,8 +2,11 @@ package ru.namibios;
 
 import lombok.extern.slf4j.Slf4j;
 
+import javax.swing.SwingUtilities;
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 @Slf4j
 public class Application {
@@ -16,7 +19,7 @@ public class Application {
         Config.setInstance(config);
         config.print();
 
-        MainFrame mainFrame = new MainFrame(config);
+        MainFrame mainFrame = createWindow(config);
         SchedulerManager schedulerManager = new SchedulerManager(mainFrame);
 
         mainFrame.setSaveAction(() -> save(mainFrame, schedulerManager));
@@ -30,6 +33,26 @@ public class Application {
     }
 
     /**
+     * Builds the window on the event dispatch thread and waits for it: Swing components belong to that
+     * thread, and the constructor both fills the fields from the settings and makes the window visible.
+     * Everything else in {@code main} stays on the main thread, which the window never touches.
+     */
+    private static MainFrame createWindow(Config config) {
+        AtomicReference<MainFrame> window = new AtomicReference<>();
+
+        try {
+            SwingUtilities.invokeAndWait(() -> window.set(new MainFrame(config)));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while opening the client window", e);
+        } catch (InvocationTargetException e) {
+            throw new IllegalStateException("Cannot open the client window", e.getCause());
+        }
+
+        return window.get();
+    }
+
+    /**
      * Reports configuration and connectivity problems at startup, but deliberately sends nothing:
      * the first synchronization is the one triggered by «Синхронизация», and the schedule is armed
      * only from that point on.
@@ -38,7 +61,7 @@ public class Application {
         // The window has no «Сохранить» button any more, so say how a setting is applied.
         mainFrame.appendLog(MessageError.SETTINGS_APPLIED_ON_EDIT);
 
-        List<String> errors = config.validate();
+        List<String> errors = config.validate(mainFrame.folderScan());
         if (!errors.isEmpty()) {
             mainFrame.showConfigErrors(errors);
             mainFrame.appendLog(MessageError.CONFIG_INCOMPLETE);
@@ -59,16 +82,23 @@ public class Application {
 
     private static void save(MainFrame mainFrame, SchedulerManager schedulerManager) {
         Config config = mainFrame.readConfig();
+        AccountScanner.FolderScan scan = mainFrame.folderScan();
 
-        List<String> errors = config.validate();
-        if (!errors.isEmpty()) {
+        List<String> errors = config.validate(scan);
+        if (errors.isEmpty()) {
+            // The settings are valid again, so a stale settings error must go - while a synchronization
+            // failure reported in the same place has to survive an edit that changed nothing.
+            mainFrame.clearConfigError();
+        } else {
             mainFrame.showConfigErrors(errors);
-            return;
         }
 
-        // The settings are valid again, so a stale settings error must go - while a synchronization
-        // failure reported in the same place has to survive an edit that changed nothing.
-        mainFrame.clearConfigError();
+        // A wrong game folder or an account that is not picked yet must not stop the file from being
+        // written: they are not part of what makes the settings usable, and blocking the write would
+        // cost the user the key they have just pasted while the folder was unavailable.
+        if (!config.errorsBlockingSave(scan).isEmpty()) {
+            return;
+        }
 
         // This runs on every committed edit, so an unchanged window must not rewrite the file, add a
         // log line and restart the schedule.
@@ -101,12 +131,17 @@ public class Application {
             return;
         }
 
+        // The folder may have become available since the client last looked at it, and a press of the
+        // button is the moment to look again: the settings are checked against the scan the window took
+        // while filling the account list, which is deliberately not refreshed on every committed edit.
+        mainFrame.rescanFolder();
+
         // What is on screen, not the stored instance: MainFrame commits the edit before calling us,
         // so an edit that was rejected as incomplete must stop the synchronization here instead of
         // silently starting it with the settings the user has just replaced.
         Config config = mainFrame.readConfig();
 
-        List<String> errors = config.validate();
+        List<String> errors = config.validate(mainFrame.folderScan());
         if (!errors.isEmpty()) {
             mainFrame.showConfigErrors(errors);
             return;
