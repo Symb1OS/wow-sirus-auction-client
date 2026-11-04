@@ -87,6 +87,40 @@ class ConfigTest {
     }
 
     @Test
+    void load_seedsTheLegacyAuctionFilePathFromSystemProperties_whenFileDoesNotExist() {
+        // A client installed before the settings file existed was pointed at the auction file with
+        // -Dauction.path; that value must reach the migration, or such an installation loses its
+        // settings on the first run of the new version.
+        Path legacyFile = tempDir.resolve("Sirus").resolve("WTF").resolve("Account")
+                .resolve(ACCOUNT).resolve("SavedVariables").resolve("Auctionator.lua");
+        System.setProperty(Config.KEY_LEGACY_AUCTION_PATH, legacyFile.toString());
+        try {
+            Config config = Config.load(configFile());
+
+            assertEquals(tempDir.resolve("Sirus").toString(), config.getGamePath());
+            assertEquals(ACCOUNT, config.getAccount());
+        } finally {
+            System.clearProperty(Config.KEY_LEGACY_AUCTION_PATH);
+        }
+    }
+
+    @Test
+    void load_fallsBackToDefaults_whenTheFileHoldsAMalformedEscape() throws IOException {
+        // Properties.load rejects an incomplete unicode escape - which is what a plain Windows path
+        // in a hand-edited file looks like - with an unchecked IllegalArgumentException. Catching
+        // only IOException would let it kill the client instead of opening it on the defaults.
+        Path file = configFile();
+        Files.writeString(file, "key=C:\\users\\Sirus\\game", StandardCharsets.UTF_8);
+
+        Config config = Config.load(file);
+
+        assertEquals(Config.DEFAULT_HOST, config.getHost());
+        assertEquals(Config.DEFAULT_PORT, config.getPort().intValue());
+        assertEquals("", config.getKey());
+        assertEquals("", config.getGamePath());
+    }
+
+    @Test
     void load_migratesLegacyAuctionFilePath() throws IOException {
         Path legacyFile = tempDir.resolve("Sirus").resolve("WTF").resolve("Account")
                 .resolve(ACCOUNT).resolve("SavedVariables").resolve("Auctionator.lua");
@@ -164,16 +198,32 @@ class ConfigTest {
     }
 
     @Test
-    void findAccounts_returnsOnlyAccountsHoldingTheAuctionFile() throws IOException {
+    void scan_returnsOnlyAccountsHoldingTheAuctionFile() throws IOException {
         Path gameFolder = gameFolder("BETA", "ALPHA");
         Files.createDirectories(gameFolder.resolve("WTF").resolve("Account").resolve("EMPTY"));
 
-        assertEquals(List.of("ALPHA", "BETA"), AccountScanner.findAccounts(gameFolder));
+        assertEquals(List.of("ALPHA", "BETA"), AccountScanner.scan(gameFolder).accounts());
+    }
+
+    @Test
+    void scan_reportsThatTheFolderIsNotAGameFolder() {
+        AccountScanner.FolderScan scan = AccountScanner.scan(tempDir.resolve("not-a-game"));
+
+        assertFalse(scan.hasAccountDirectory());
+        assertTrue(scan.accounts().isEmpty());
+    }
+
+    @Test
+    void scan_reportsAGameFolderWithoutAnyScan() throws IOException {
+        AccountScanner.FolderScan scan = AccountScanner.scan(gameFolder());
+
+        assertTrue(scan.hasAccountDirectory());
+        assertTrue(scan.accounts().isEmpty());
     }
 
     @Test
     void validate_reportsMissingKeyAndGameFolder() {
-        List<String> errors = Config.defaults().validate();
+        List<String> errors = Config.defaults().validate(AccountScanner.FolderScan.EMPTY);
 
         assertTrue(errors.contains(MessageError.KEY));
         assertTrue(errors.contains(MessageError.GAME_PATH));
@@ -184,7 +234,7 @@ class ConfigTest {
         Config config = Config.defaults().withUserSettings(
                 "key", tempDir.resolve("not-a-game").toString(), "", "300", "300");
 
-        List<String> errors = config.validate();
+        List<String> errors = validate(config);
 
         assertFalse(errors.contains(MessageError.GAME_PATH));
         assertTrue(errors.stream().anyMatch(error -> error.startsWith(MessageError.GAME_PATH_INVALID)));
@@ -195,7 +245,7 @@ class ConfigTest {
         Path gameFolder = gameFolder();
         Config config = Config.defaults().withUserSettings("key", gameFolder.toString(), "", "300", "300");
 
-        List<String> errors = config.validate();
+        List<String> errors = validate(config);
 
         assertTrue(errors.stream().anyMatch(error -> error.startsWith(MessageError.NO_ACCOUNTS)));
     }
@@ -205,7 +255,7 @@ class ConfigTest {
         Path gameFolder = gameFolder(ACCOUNT);
         Config config = Config.defaults().withUserSettings("key", gameFolder.toString(), "", "300", "300");
 
-        assertTrue(config.validate().contains(MessageError.ACCOUNT));
+        assertTrue(validate(config).contains(MessageError.ACCOUNT));
     }
 
     @Test
@@ -213,7 +263,7 @@ class ConfigTest {
         Path gameFolder = gameFolder(ACCOUNT);
         Config config = Config.defaults().withUserSettings("key", gameFolder.toString(), "OTHER", "300", "300");
 
-        List<String> errors = config.validate();
+        List<String> errors = validate(config);
 
         assertTrue(errors.stream().anyMatch(error -> error.startsWith(MessageError.AUCTION_FILE_MISSING)));
     }
@@ -222,7 +272,7 @@ class ConfigTest {
     void validate_reportsNonNumericSchedule() {
         Config config = Config.defaults().withUserSettings("key", "", "", "abc", "300");
 
-        List<String> errors = config.validate();
+        List<String> errors = validate(config);
 
         assertTrue(errors.contains(MessageError.SCHEDULE_PRICE_DELAY));
         assertFalse(errors.contains(MessageError.SCHEDULE_HISTORY_DELAY));
@@ -232,7 +282,7 @@ class ConfigTest {
     void validate_reportsNonPositiveSchedules() {
         Config config = Config.defaults().withUserSettings("key", "", "", "0", "-5");
 
-        List<String> errors = config.validate();
+        List<String> errors = validate(config);
 
         assertTrue(errors.contains(MessageError.SCHEDULE_PRICE_DELAY));
         assertTrue(errors.contains(MessageError.SCHEDULE_HISTORY_DELAY));
@@ -243,7 +293,42 @@ class ConfigTest {
         Path gameFolder = gameFolder(ACCOUNT);
         Config config = Config.defaults().withUserSettings("key", gameFolder.toString(), ACCOUNT, "300", "300");
 
-        assertTrue(config.validate().isEmpty());
+        assertTrue(validate(config).isEmpty());
+    }
+
+    @Test
+    void validate_trustsTheScanInsteadOfReadingTheFolderItself() {
+        // The settings are checked on every committed edit, on the event dispatch thread, so they must
+        // not read the folder: the scan handed to them is the only thing they go by. The folder here
+        // does not exist at all, and the settings must still come out complete.
+        Path removedFolder = tempDir.resolve("removed").resolve("Sirus");
+        Config config = Config.defaults().withUserSettings("key", removedFolder.toString(), ACCOUNT, "300", "300");
+
+        assertTrue(config.validate(new AccountScanner.FolderScan(true, List.of(ACCOUNT))).isEmpty());
+    }
+
+    @Test
+    void errorsBlockingSave_keepsTheKeyAndTheIntervalsButNotTheGameFolder() {
+        Config config = Config.defaults().withUserSettings(
+                "", tempDir.resolve("not-a-game").toString(), "", "abc", "300");
+
+        List<String> errors = validate(config);
+        List<String> blockers = config.errorsBlockingSave(scanOf(config));
+
+        assertTrue(errors.contains(MessageError.KEY));
+        assertTrue(errors.stream().anyMatch(error -> error.startsWith(MessageError.GAME_PATH_INVALID)));
+        assertEquals(List.of(MessageError.KEY, MessageError.SCHEDULE_PRICE_DELAY), blockers);
+    }
+
+    @Test
+    void errorsBlockingSave_leavesTheKeyThroughWhileTheGameFolderIsUnavailable() {
+        // What the split is for: the key pasted while the folder is unavailable must still reach the
+        // settings file, because Application.save writes the file whenever nothing blocks the write.
+        Config config = Config.defaults().withUserSettings(
+                "fresh-key", tempDir.resolve("not-a-game").toString(), "", "300", "300");
+
+        assertFalse(validate(config).isEmpty());
+        assertTrue(config.errorsBlockingSave(scanOf(config)).isEmpty());
     }
 
     @Test
@@ -271,6 +356,16 @@ class ConfigTest {
         }
 
         return tempDir.resolve("Sirus");
+    }
+
+    /** The settings checked the way the window checks them: against the same look at the folder. */
+    private List<String> validate(Config config) {
+        return config.validate(scanOf(config));
+    }
+
+    /** The window's look at the folder these settings point at, taken from the disk. */
+    private AccountScanner.FolderScan scanOf(Config config) {
+        return AccountScanner.scan(AccountScanner.parse(config.getGamePath()));
     }
 
     private Config settingsFor(Path chosenFolder) {

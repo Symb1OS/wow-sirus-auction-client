@@ -48,10 +48,16 @@ public class Config {
     static final String KEY_SCHEDULE_HISTORY = "schedule.history";
 
     /** Written by the versions that stored the full path to Auctionator.lua; read only, never saved. */
-    private static final String KEY_LEGACY_AUCTION_PATH = "auction.path";
+    static final String KEY_LEGACY_AUCTION_PATH = "auction.path";
 
+    /**
+     * The names read from the -D properties when the settings file does not exist yet. The legacy
+     * key belongs here as well: a client configured before the settings file existed must be able to
+     * hand its auction file path over to the migration below, otherwise the migration never runs.
+     */
     private static final List<String> SEEDED_KEYS = List.of(
-            KEY_HOST, KEY_PORT, KEY_KEY, KEY_GAME_PATH, KEY_ACCOUNT, KEY_SCHEDULE_PRICE, KEY_SCHEDULE_HISTORY);
+            KEY_HOST, KEY_PORT, KEY_KEY, KEY_GAME_PATH, KEY_ACCOUNT, KEY_SCHEDULE_PRICE, KEY_SCHEDULE_HISTORY,
+            KEY_LEGACY_AUCTION_PATH);
 
     private static volatile Config instance = defaults();
 
@@ -119,7 +125,7 @@ public class Config {
 
     /**
      * Returns a copy of these settings with the values entered in the client window. A schedule that
-     * is not a positive number stays null and is reported by {@link #validate()}.
+     * is not a positive number stays null and is reported by {@link #validate}.
      */
     public Config withUserSettings(String newKey, String newGamePath, String newAccount,
                                    String priceSchedule, String historySchedule) {
@@ -136,37 +142,61 @@ public class Config {
         return AccountScanner.auctionFile(AccountScanner.parse(gamePath), account);
     }
 
-    public List<String> validate() {
-        List<String> errors = new ArrayList<>();
+    /**
+     * Everything that stops these settings from being used, in Russian, in the order the window shows
+     * the fields.
+     *
+     * The accounts and the verdict on the folder come from {@code scan} - the window's last look at the
+     * very folder these settings point at - because this runs on the event dispatch thread on every
+     * committed edit and must not read the file system itself.
+     */
+    public List<String> validate(AccountScanner.FolderScan scan) {
+        return problems(scan).stream().map(Problem::message).toList();
+    }
+
+    /**
+     * The problems that must also stop the settings file from being written: the key and the intervals,
+     * without which nothing can be synchronised. A wrong game folder or a not-yet-chosen account is
+     * deliberately not among them - {@code Application.save} writes the file whenever this is empty, so
+     * that a key typed while the folder was unavailable is not lost.
+     */
+    public List<String> errorsBlockingSave(AccountScanner.FolderScan scan) {
+        return problems(scan).stream().filter(Problem::blocksSave).map(Problem::message).toList();
+    }
+
+    /** One problem with the settings; {@code blocksSave} says whether it also stops them being written. */
+    private record Problem(String message, boolean blocksSave) {
+    }
+
+    /** The rules behind both lists, stated once so the two views can never drift apart. */
+    private List<Problem> problems(AccountScanner.FolderScan scan) {
+        List<Problem> problems = new ArrayList<>();
 
         if (key.isBlank()) {
-            errors.add(MessageError.KEY);
+            problems.add(new Problem(MessageError.KEY, true));
         }
 
-        Path accountDir = AccountScanner.accountDirectory(AccountScanner.parse(gamePath));
-        List<String> accounts = AccountScanner.findAccounts(AccountScanner.parse(gamePath));
-
         if (gamePath.isBlank()) {
-            errors.add(MessageError.GAME_PATH);
-        } else if (accountDir == null || !Files.isDirectory(accountDir)) {
-            errors.add(MessageError.GAME_PATH_INVALID + gamePath);
-        } else if (accounts.isEmpty()) {
-            errors.add(MessageError.NO_ACCOUNTS + gamePath);
+            problems.add(new Problem(MessageError.GAME_PATH, false));
+        } else if (!scan.hasAccountDirectory()) {
+            problems.add(new Problem(MessageError.GAME_PATH_INVALID + gamePath, false));
+        } else if (scan.accounts().isEmpty()) {
+            problems.add(new Problem(MessageError.NO_ACCOUNTS + gamePath, false));
         } else if (account.isBlank()) {
-            errors.add(MessageError.ACCOUNT);
-        } else if (accounts.stream().noneMatch(name -> name.equalsIgnoreCase(account))) {
-            errors.add(MessageError.AUCTION_FILE_MISSING + account);
+            problems.add(new Problem(MessageError.ACCOUNT, false));
+        } else if (scan.accounts().stream().noneMatch(name -> name.equalsIgnoreCase(account))) {
+            problems.add(new Problem(MessageError.AUCTION_FILE_MISSING + account, false));
         }
 
         if (schedulePriceDelay == null || schedulePriceDelay <= 0) {
-            errors.add(MessageError.SCHEDULE_PRICE_DELAY);
+            problems.add(new Problem(MessageError.SCHEDULE_PRICE_DELAY, true));
         }
 
         if (scheduleHistoryDelay == null || scheduleHistoryDelay <= 0) {
-            errors.add(MessageError.SCHEDULE_HISTORY_DELAY);
+            problems.add(new Problem(MessageError.SCHEDULE_HISTORY_DELAY, true));
         }
 
-        return List.copyOf(errors);
+        return List.copyOf(problems);
     }
 
     public void save(Path file) throws IOException {
@@ -213,6 +243,12 @@ public class Config {
     /**
      * Settings are read and written as UTF-8 so that Cyrillic folder and account names survive the
      * round trip; the default Properties charset is ISO-8859-1.
+     *
+     * A file that cannot be parsed is not fatal: the settings that were read before the bad line are
+     * kept and the rest falls back to defaults, because a client that refuses to start leaves the
+     * user with nothing to fix the file with. Properties.load signals a malformed {@code \\uxxxx}
+     * escape - which is what a hand-edited Windows path such as {@code C:\\users\\...} looks like -
+     * with an unchecked IllegalArgumentException, so catching IOException alone misses it.
      */
     private static Properties readProperties(Path file) {
         Properties properties = new Properties();
@@ -220,8 +256,9 @@ public class Config {
         if (Files.isRegularFile(file)) {
             try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                 properties.load(reader);
-            } catch (IOException e) {
-                log.error("Cannot read settings from {}", file.toAbsolutePath(), e);
+            } catch (IOException | IllegalArgumentException e) {
+                log.error("Cannot read settings from {}, falling back to defaults: {}",
+                        file.toAbsolutePath(), e.toString());
             }
             return properties;
         }
@@ -267,7 +304,12 @@ public class Config {
         }
     }
 
-    private static long delayOrDefault(Long value) {
+    /**
+     * The interval to schedule with: the default replaces a delay that never got a value, which is what
+     * a schedule left blank in the window ends up as. Stated once here - the scheduler asks for it too,
+     * so that a changed default cannot be applied by the settings file and missed by the schedule.
+     */
+    static long delayOrDefault(Long value) {
         return value == null ? DEFAULT_SCHEDULE_DELAY : value;
     }
 }

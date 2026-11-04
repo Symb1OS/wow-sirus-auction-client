@@ -1,11 +1,8 @@
 package ru.namibios;
 
-import lombok.extern.slf4j.Slf4j;
-
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import javax.swing.text.BadLocationException;
 import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -14,6 +11,8 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The client window: editable settings, a manual synchronization button and a status log.
@@ -21,12 +20,15 @@ import java.util.List;
  * Every public method is safe to call from any thread - the components are only ever touched on
  * the event dispatch thread.
  */
-@Slf4j
 public class MainFrame implements SyncStatusListener {
 
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
-    private static final int LOG_LINE_LIMIT = 500;
-    private static final int ERROR_ROWS = 4;
+
+    /** How many recent messages the log keeps; older ones are dropped whole, never cut in half. */
+    private static final int LOG_MESSAGE_LIMIT = 500;
+
+    /** Tall enough for a settings problem and a failed synchronization at the same time. */
+    private static final int ERROR_ROWS = 6;
 
     /** How long a field must stay unchanged before its value is committed. */
     private static final int SAVE_DELAY_MS = 1000;
@@ -40,6 +42,10 @@ public class MainFrame implements SyncStatusListener {
     private final JTextField historyScheduleField = new JTextField();
 
     private final JTextArea logArea = new JTextArea();
+
+    /** What the log holds. The view renders it on every message; how much is kept is decided here. */
+    private final MessageLog messageLog = new MessageLog(LOG_MESSAGE_LIMIT);
+
     private final JTextArea errorArea = new JTextArea(ERROR_ROWS, 1);
 
     private final JButton syncButton = new JButton("Синхронизация");
@@ -50,10 +56,11 @@ public class MainFrame implements SyncStatusListener {
     private Runnable saveAction = () -> { };
     private Runnable syncAction = () -> { };
 
-    /** What the red area next to the buttons currently shows. */
-    private enum ErrorKind { NONE, CONFIG, SYNC }
+    /** The settings problem on screen, empty when the settings are complete. */
+    private String configError = "";
 
-    private ErrorKind errorKind = ErrorKind.NONE;
+    /** The last failed synchronization, empty after a successful one. */
+    private String syncError = "";
 
     /**
      * Commits the settings once the fields have stopped changing for {@link #SAVE_DELAY_MS}.
@@ -64,6 +71,13 @@ public class MainFrame implements SyncStatusListener {
 
     /** The folder the account list was last built for, so a commit does not rescan it needlessly. */
     private String accountsPath = "";
+
+    /**
+     * What that folder was found to hold: the accounts with a scan and whether it is a game folder at
+     * all. Published for the settings check, which runs on every committed edit and must not read the
+     * folder a second time. Written on the event dispatch thread, read from anywhere - hence volatile.
+     */
+    private volatile AccountScanner.FolderScan folderScan = AccountScanner.FolderScan.EMPTY;
 
     /** True while the fields are being filled in code, so that it does not count as a user edit. */
     private boolean loading;
@@ -129,16 +143,41 @@ public class MainFrame implements SyncStatusListener {
                 historyScheduleField.getText());
     }
 
+    /**
+     * What the folder in the path field was found to hold - the accounts with a scan and whether it is
+     * a game folder at all. It is the same look at the disk that fills the account list, so checking the
+     * settings needs no folder access of its own. Safe to call from any thread.
+     */
+    public AccountScanner.FolderScan folderScan() {
+        return folderScan;
+    }
+
+    /**
+     * Looks at the folder again and rebuilds the account list with it. The settings check reuses the scan
+     * taken here, so a folder that has come back in the meantime - a drive that was unavailable while the
+     * fields were filled in - would otherwise stay judged as it was. The manual synchronization calls this
+     * first: a button press is a rare, deliberate moment where one more look at the disk costs nothing,
+     * unlike the commits that run while the user types.
+     */
+    public void rescanFolder() {
+        onEventDispatchThread(() -> refreshAccounts(selectedAccount()));
+    }
+
     public void showConfigErrors(List<String> errors) {
+        String message = String.join(System.lineSeparator(), errors);
+
         onEventDispatchThread(() -> {
-            errorArea.setText(String.join(System.lineSeparator(), errors));
-            errorKind = errors.isEmpty() ? ErrorKind.NONE : ErrorKind.CONFIG;
+            configError = message;
+            renderErrors();
         });
     }
 
     /** Clears a settings error, leaving a synchronization failure on screen untouched. */
     public void clearConfigError() {
-        clearError(ErrorKind.CONFIG);
+        onEventDispatchThread(() -> {
+            configError = "";
+            renderErrors();
+        });
     }
 
     public void appendLog(String message) {
@@ -150,7 +189,7 @@ public class MainFrame implements SyncStatusListener {
         appendLog(describe(outcome));
 
         if (outcome.success()) {
-            clearError(ErrorKind.SYNC);
+            clearSyncError();
         } else {
             showSyncError(outcome.message());
         }
@@ -161,21 +200,31 @@ public class MainFrame implements SyncStatusListener {
      * A wrong key or a tariff without synchronization is otherwise visible only in the console.
      */
     private void showSyncError(String message) {
+        String reason = message == null || message.isBlank() ? MessageError.SYNC_FAILED : message;
+
         onEventDispatchThread(() -> {
-            errorArea.setText(message);
-            errorKind = ErrorKind.SYNC;
+            syncError = reason;
+            renderErrors();
         });
     }
 
-    /** Each kind clears only itself, so a settings error never wipes a synchronization failure. */
-    private void clearError(ErrorKind kind) {
+    /** The next successful synchronization is the only thing that clears a synchronization failure. */
+    private void clearSyncError() {
         onEventDispatchThread(() -> {
-            if (errorKind != kind) {
-                return;
-            }
-            errorKind = ErrorKind.NONE;
-            errorArea.setText("");
+            syncError = "";
+            renderErrors();
         });
+    }
+
+    /**
+     * Shows a settings problem and a synchronization failure together, each on its own lines. They are
+     * independent - one says what to fix, the other what the server answered - so the area renders both
+     * instead of letting whichever came last hide the other, and clearing one leaves the other in place.
+     */
+    private void renderErrors() {
+        errorArea.setText(Stream.of(configError, syncError)
+                .filter(text -> !text.isBlank())
+                .collect(Collectors.joining(System.lineSeparator() + System.lineSeparator())));
     }
 
     /**
@@ -224,21 +273,13 @@ public class MainFrame implements SyncStatusListener {
     }
 
     private void appendLine(String message) {
-        logArea.append(message + System.lineSeparator());
-        trimLog();
+        messageLog.add(message);
+        // The whole log is rendered instead of being appended to and trimmed: the trim used to count the
+        // rows a wrapped message occupies, so it dropped far more messages than intended on a narrow
+        // window and could leave a fragment of one behind. Rebuilding 500 messages costs nothing at the
+        // rate messages arrive here (one per synchronization attempt).
+        logArea.setText(messageLog.text() + System.lineSeparator());
         logArea.setCaretPosition(logArea.getDocument().getLength());
-    }
-
-    private void trimLog() {
-        int excess = logArea.getLineCount() - LOG_LINE_LIMIT;
-        if (excess <= 0) {
-            return;
-        }
-        try {
-            logArea.replaceRange("", 0, logArea.getLineEndOffset(excess - 1));
-        } catch (BadLocationException e) {
-            log.warn("Cannot trim the log view", e);
-        }
     }
 
     private String describe(SyncOutcome outcome) {
@@ -282,7 +323,9 @@ public class MainFrame implements SyncStatusListener {
     /** Rebuilds the account list, keeping the given account selected when it is still available. */
     private void refreshAccounts(String preferred) {
         accountsPath = gamePathField.getText();
-        List<String> accounts = AccountScanner.findAccounts(AccountScanner.parse(accountsPath));
+        AccountScanner.FolderScan scan = AccountScanner.scan(AccountScanner.parse(accountsPath));
+        List<String> accounts = scan.accounts();
+        folderScan = scan;
 
         // Rebuilding the model fires selection events; they are not user edits and must not be saved.
         loading = true;
