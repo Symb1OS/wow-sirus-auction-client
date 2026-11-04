@@ -35,6 +35,9 @@ public class Application {
      * only from that point on.
      */
     private static void prepareStartup(Config config, MainFrame mainFrame) {
+        // The window has no «Сохранить» button any more, so say how a setting is applied.
+        mainFrame.appendLog(MessageError.SETTINGS_APPLIED_ON_EDIT);
+
         List<String> errors = config.validate();
         if (!errors.isEmpty()) {
             mainFrame.showConfigErrors(errors);
@@ -63,6 +66,16 @@ public class Application {
             return;
         }
 
+        // The settings are valid again, so a stale settings error must go - while a synchronization
+        // failure reported in the same place has to survive an edit that changed nothing.
+        mainFrame.clearConfigError();
+
+        // This runs on every committed edit, so an unchanged window must not rewrite the file, add a
+        // log line and restart the schedule.
+        if (config.equals(Config.getInstance())) {
+            return;
+        }
+
         try {
             config.save(Config.CONFIG_FILE);
         } catch (IOException e) {
@@ -72,7 +85,6 @@ public class Application {
         }
 
         Config.setInstance(config);
-        mainFrame.showConfigErrors(List.of());
         mainFrame.appendLog(MessageError.CONFIG_SAVED);
 
         // A new interval applies to a schedule that is already running; saving never starts it.
@@ -89,7 +101,10 @@ public class Application {
             return;
         }
 
-        Config config = Config.getInstance();
+        // What is on screen, not the stored instance: MainFrame commits the edit before calling us,
+        // so an edit that was rejected as incomplete must stop the synchronization here instead of
+        // silently starting it with the settings the user has just replaced.
+        Config config = mainFrame.readConfig();
 
         List<String> errors = config.validate();
         if (!errors.isEmpty()) {

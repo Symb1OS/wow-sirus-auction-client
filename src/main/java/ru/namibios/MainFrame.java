@@ -3,10 +3,12 @@ package ru.namibios;
 import lombok.extern.slf4j.Slf4j;
 
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.text.BadLocationException;
 import java.awt.*;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -26,6 +28,9 @@ public class MainFrame implements SyncStatusListener {
     private static final int LOG_LINE_LIMIT = 500;
     private static final int ERROR_ROWS = 4;
 
+    /** How long a field must stay unchanged before its value is committed. */
+    private static final int SAVE_DELAY_MS = 1000;
+
     private final JFrame frame = new JFrame("WoW Sirus Auction Client");
 
     private final JTextField keyField = new JTextField();
@@ -37,7 +42,6 @@ public class MainFrame implements SyncStatusListener {
     private final JTextArea logArea = new JTextArea();
     private final JTextArea errorArea = new JTextArea(ERROR_ROWS, 1);
 
-    private final JButton saveButton = new JButton("Сохранить");
     private final JButton syncButton = new JButton("Синхронизация");
     private final JButton browseButton = new JButton("Обзор..");
 
@@ -46,8 +50,23 @@ public class MainFrame implements SyncStatusListener {
     private Runnable saveAction = () -> { };
     private Runnable syncAction = () -> { };
 
-    /** True while the error area shows a synchronization failure rather than a settings error. */
-    private boolean syncErrorVisible;
+    /** What the red area next to the buttons currently shows. */
+    private enum ErrorKind { NONE, CONFIG, SYNC }
+
+    private ErrorKind errorKind = ErrorKind.NONE;
+
+    /**
+     * Commits the settings once the fields have stopped changing for {@link #SAVE_DELAY_MS}.
+     * Restarted on every edit, so a value is saved after it has settled - neither on every keystroke,
+     * nor only when the field is left.
+     */
+    private final Timer saveTimer = new Timer(SAVE_DELAY_MS, e -> commitEdits());
+
+    /** The folder the account list was last built for, so a commit does not rescan it needlessly. */
+    private String accountsPath = "";
+
+    /** True while the fields are being filled in code, so that it does not count as a user edit. */
+    private boolean loading;
 
     public MainFrame(Config config) {
         this.config = config;
@@ -55,15 +74,25 @@ public class MainFrame implements SyncStatusListener {
         fillFields(config);
         buildLayout();
 
-        saveButton.addActionListener(e -> saveAction.run());
-        syncButton.addActionListener(e -> syncAction.run());
+        saveTimer.setRepeats(false);
+        syncButton.addActionListener(e -> synchronizeFromWindow());
         browseButton.addActionListener(e -> chooseGameFolder());
-        // A folder typed by hand takes effect as well, but only once the field is left, so that the
-        // disk is not scanned on every keystroke.
-        gamePathField.addFocusListener(new FocusAdapter() {
+        accountBox.addActionListener(e -> commitEdits());
+
+        // There is no «Сохранить» button: a field is committed once its value has stayed unchanged
+        // for a second, so a half-typed key or folder is never saved just because the user clicked
+        // another window. Every field is watched, including the folder: a path typed by hand must
+        // take effect as well, and the account list follows it from the commit itself.
+        DocumentListener editWatcher = new EditWatcher();
+        for (JTextField field : List.of(keyField, gamePathField, priceScheduleField, historyScheduleField)) {
+            field.getDocument().addDocumentListener(editWatcher);
+        }
+
+        // An edit made less than a second before the window was closed has not been committed yet.
+        frame.addWindowListener(new WindowAdapter() {
             @Override
-            public void focusLost(FocusEvent e) {
-                refreshAccounts(selectedAccount());
+            public void windowClosing(WindowEvent e) {
+                flushPendingSave();
             }
         });
 
@@ -74,6 +103,10 @@ public class MainFrame implements SyncStatusListener {
         frame.setVisible(true);
     }
 
+    /**
+     * Sets what commits an edited setting. It is invoked on every committed edit instead of on a
+     * button press, so the action itself decides whether there is anything to save.
+     */
     public void setSaveAction(Runnable action) {
         this.saveAction = action;
     }
@@ -98,9 +131,14 @@ public class MainFrame implements SyncStatusListener {
 
     public void showConfigErrors(List<String> errors) {
         onEventDispatchThread(() -> {
-            syncErrorVisible = false;
             errorArea.setText(String.join(System.lineSeparator(), errors));
+            errorKind = errors.isEmpty() ? ErrorKind.NONE : ErrorKind.CONFIG;
         });
+    }
+
+    /** Clears a settings error, leaving a synchronization failure on screen untouched. */
+    public void clearConfigError() {
+        clearError(ErrorKind.CONFIG);
     }
 
     public void appendLog(String message) {
@@ -112,7 +150,7 @@ public class MainFrame implements SyncStatusListener {
         appendLog(describe(outcome));
 
         if (outcome.success()) {
-            clearSyncError();
+            clearError(ErrorKind.SYNC);
         } else {
             showSyncError(outcome.message());
         }
@@ -124,20 +162,65 @@ public class MainFrame implements SyncStatusListener {
      */
     private void showSyncError(String message) {
         onEventDispatchThread(() -> {
-            syncErrorVisible = true;
             errorArea.setText(message);
+            errorKind = ErrorKind.SYNC;
         });
     }
 
-    /** Clears the error area only when it holds a synchronization error, never a settings error. */
-    private void clearSyncError() {
+    /** Each kind clears only itself, so a settings error never wipes a synchronization failure. */
+    private void clearError(ErrorKind kind) {
         onEventDispatchThread(() -> {
-            if (!syncErrorVisible) {
+            if (errorKind != kind) {
                 return;
             }
-            syncErrorVisible = false;
+            errorKind = ErrorKind.NONE;
             errorArea.setText("");
         });
+    }
+
+    /**
+     * Starts the synchronization and commits what is still in the fields first: the click may well
+     * arrive before the save delay of the last edit has expired.
+     */
+    private void synchronizeFromWindow() {
+        flushPendingSave();
+        syncAction.run();
+    }
+
+    /** Restarts the save delay, so a value is committed only once the typing has stopped. */
+    private void scheduleSave() {
+        if (loading) {
+            return;
+        }
+        saveTimer.restart();
+    }
+
+    /**
+     * Commits the settings the user has edited. There is no «Сохранить» button, so the save delay
+     * expiring, picking a folder or an account, starting a synchronization and closing the window all
+     * end up here; whether anything is actually written is decided by the action itself.
+     */
+    private void commitEdits() {
+        if (loading) {
+            return;
+        }
+        refreshAccountsIfPathChanged();
+        saveAction.run();
+    }
+
+    /** Commits a pending edit now instead of waiting for the save delay to expire. */
+    private void flushPendingSave() {
+        saveTimer.stop();
+        commitEdits();
+    }
+
+    /** A folder typed by hand may point at another set of accounts, so the list follows it. */
+    private void refreshAccountsIfPathChanged() {
+        String path = gamePathField.getText();
+        if (path.equals(accountsPath)) {
+            return;
+        }
+        refreshAccounts(selectedAccount());
     }
 
     private void appendLine(String message) {
@@ -191,19 +274,29 @@ public class MainFrame implements SyncStatusListener {
         Path gameFolder = AccountScanner.toGameFolder(chooser.getSelectedFile().toPath());
         gamePathField.setText(gameFolder.toString());
         refreshAccounts(null);
+        // Picking a folder is a committed change and must not wait for the save delay: the value came
+        // from the dialog, so the user is not going to keep typing into the field.
+        flushPendingSave();
     }
 
     /** Rebuilds the account list, keeping the given account selected when it is still available. */
     private void refreshAccounts(String preferred) {
-        List<String> accounts = AccountScanner.findAccounts(AccountScanner.parse(gamePathField.getText()));
+        accountsPath = gamePathField.getText();
+        List<String> accounts = AccountScanner.findAccounts(AccountScanner.parse(accountsPath));
 
-        accountBox.removeAllItems();
-        accounts.forEach(accountBox::addItem);
+        // Rebuilding the model fires selection events; they are not user edits and must not be saved.
+        loading = true;
+        try {
+            accountBox.removeAllItems();
+            accounts.forEach(accountBox::addItem);
 
-        if (preferred != null && accounts.contains(preferred)) {
-            accountBox.setSelectedItem(preferred);
-        } else if (!accounts.isEmpty()) {
-            accountBox.setSelectedIndex(0);
+            if (preferred != null && accounts.contains(preferred)) {
+                accountBox.setSelectedItem(preferred);
+            } else if (!accounts.isEmpty()) {
+                accountBox.setSelectedIndex(0);
+            }
+        } finally {
+            loading = false;
         }
     }
 
@@ -230,7 +323,7 @@ public class MainFrame implements SyncStatusListener {
 
         contentPane.add(buildFieldsPanel(), BorderLayout.NORTH);
         contentPane.add(buildLogPanel(), BorderLayout.CENTER);
-        contentPane.add(buildButtonsPanel(), BorderLayout.SOUTH);
+        contentPane.add(buildBottomPanel(), BorderLayout.SOUTH);
     }
 
     private JPanel buildFieldsPanel() {
@@ -281,7 +374,7 @@ public class MainFrame implements SyncStatusListener {
         return scrollPane;
     }
 
-    private JPanel buildButtonsPanel() {
+    private JPanel buildBottomPanel() {
         errorArea.setEditable(false);
         errorArea.setOpaque(false);
         errorArea.setForeground(Color.RED);
@@ -289,7 +382,6 @@ public class MainFrame implements SyncStatusListener {
         errorArea.setWrapStyleWord(true);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        buttons.add(saveButton);
         buttons.add(syncButton);
 
         JPanel panel = new JPanel(new BorderLayout(0, 4));
@@ -299,6 +391,25 @@ public class MainFrame implements SyncStatusListener {
         panel.add(errorArea, BorderLayout.CENTER);
         panel.add(buttons, BorderLayout.SOUTH);
         return panel;
+    }
+
+    /** Treats any change of a field document as an edit that is to be committed once it settles. */
+    private final class EditWatcher implements DocumentListener {
+
+        @Override
+        public void insertUpdate(DocumentEvent e) {
+            scheduleSave();
+        }
+
+        @Override
+        public void removeUpdate(DocumentEvent e) {
+            scheduleSave();
+        }
+
+        @Override
+        public void changedUpdate(DocumentEvent e) {
+            scheduleSave();
+        }
     }
 
     private static void onEventDispatchThread(Runnable task) {

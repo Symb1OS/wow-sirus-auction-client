@@ -1,5 +1,6 @@
 package ru.namibios;
 
+import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -22,9 +23,13 @@ import java.util.Properties;
  * ones found inside it (see {@link AccountScanner}). The settings live in the user home directory
  * instead of the installation directory, because the launcher deletes and re-extracts the whole
  * application directory on every update.
+ *
+ * Values are compared by equality: the settings are saved automatically on every committed field
+ * edit, and an unchanged window must not rewrite the file or restart the schedule.
  */
 @Slf4j
 @Getter
+@EqualsAndHashCode
 public class Config {
 
     public static final Path CONFIG_DIR = Paths.get(System.getProperty("user.home"), ".wow-circle-auction");
