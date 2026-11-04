@@ -2,10 +2,8 @@ package ru.namibios;
 
 import lombok.extern.slf4j.Slf4j;
 
+import java.io.IOException;
 import java.util.List;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 
 @Slf4j
 public class Application {
@@ -14,38 +12,100 @@ public class Application {
 
         log.info("Start program..");
 
-        Config.getInstance().print();
+        Config config = Config.load(Config.CONFIG_FILE);
+        Config.setInstance(config);
+        config.print();
 
-        FilterChain filterChain = new FilterChain(
-                List.of(
-                        new ConnectionValidator()
-                )
-        );
+        MainFrame mainFrame = new MainFrame(config);
+        SchedulerManager schedulerManager = new SchedulerManager(mainFrame);
 
-        if (filterChain.isBlock()) {
-            return;
-        }
+        mainFrame.setSaveAction(() -> save(mainFrame, schedulerManager));
+        mainFrame.setSyncAction(() -> synchronize(mainFrame, schedulerManager));
 
-        try (ScheduledExecutorService scheduledExecutorService = Executors.newScheduledThreadPool(2)) {
-            scheduledExecutorService.scheduleAtFixedRate(
-                    new SynchronizationTask("price", Config.getInstance().getPath(), HttpService::uploadPrice),
-                    0,
-                    Config.getInstance().getSchedulePriceDelay(),
-                    TimeUnit.SECONDS);
+        Runtime.getRuntime().addShutdownHook(new Thread(schedulerManager::stop, "scheduler-shutdown"));
 
-            scheduledExecutorService.scheduleAtFixedRate(
-                    new SynchronizationTask("posting history", Config.getInstance().getPath(), HttpService::uploadHistory),
-                    0,
-                    Config.getInstance().getScheduleHistoryDelay(),
-                    TimeUnit.SECONDS);
-
-            scheduledExecutorService.awaitTermination(Long.MAX_VALUE, TimeUnit.DAYS);
-
-        } catch (Exception e) {
-            log.error("", e);
-        }
+        prepareStartup(config, mainFrame);
 
         log.info("End program..");
     }
 
+    /**
+     * Reports configuration and connectivity problems at startup, but deliberately sends nothing:
+     * the first synchronization is the one triggered by «Синхронизация», and the schedule is armed
+     * only from that point on.
+     */
+    private static void prepareStartup(Config config, MainFrame mainFrame) {
+        List<String> errors = config.validate();
+        if (!errors.isEmpty()) {
+            mainFrame.showConfigErrors(errors);
+            mainFrame.appendLog(MessageError.CONFIG_INCOMPLETE);
+            return;
+        }
+
+        if (hasNoConnection()) {
+            mainFrame.appendLog(MessageError.CONNECTION_FAILED);
+            return;
+        }
+
+        mainFrame.appendLog(MessageError.FIRST_SYNC_MANUAL);
+    }
+
+    private static boolean hasNoConnection() {
+        return new FilterChain(List.of(new ConnectionValidator())).isBlock();
+    }
+
+    private static void save(MainFrame mainFrame, SchedulerManager schedulerManager) {
+        Config config = mainFrame.readConfig();
+
+        List<String> errors = config.validate();
+        if (!errors.isEmpty()) {
+            mainFrame.showConfigErrors(errors);
+            return;
+        }
+
+        try {
+            config.save(Config.CONFIG_FILE);
+        } catch (IOException e) {
+            log.error("Cannot save settings to {}", Config.CONFIG_FILE.toAbsolutePath(), e);
+            mainFrame.showConfigErrors(List.of(MessageError.CONFIG_SAVE_FAILED));
+            return;
+        }
+
+        Config.setInstance(config);
+        mainFrame.showConfigErrors(List.of());
+        mainFrame.appendLog(MessageError.CONFIG_SAVED);
+
+        // A new interval applies to a schedule that is already running; saving never starts it.
+        if (schedulerManager.isRunning()) {
+            schedulerManager.start(config);
+        }
+    }
+
+    private static void synchronize(MainFrame mainFrame, SchedulerManager schedulerManager) {
+        // The button is a one-time kick-off: arming the schedule disables it for the rest of the
+        // session, so a manual synchronization can never queue a second round of tasks.
+        if (schedulerManager.isRunning()) {
+            log.info("The schedule already runs, ignoring the manual synchronization");
+            return;
+        }
+
+        Config config = Config.getInstance();
+
+        List<String> errors = config.validate();
+        if (!errors.isEmpty()) {
+            mainFrame.showConfigErrors(errors);
+            return;
+        }
+
+        mainFrame.showConfigErrors(List.of());
+        mainFrame.appendLog(MessageError.SYNC_STARTED);
+
+        // Disabled before the schedule starts, on the event dispatch thread, so a second click that
+        // is already queued finds the button inactive.
+        mainFrame.setSyncEnabled(false);
+        schedulerManager.start(config);
+        mainFrame.appendLog(MessageError.SCHEDULE_STARTED);
+
+        schedulerManager.syncNow();
+    }
 }
