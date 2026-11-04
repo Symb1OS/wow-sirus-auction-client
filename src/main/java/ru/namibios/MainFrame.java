@@ -24,7 +24,7 @@ public class MainFrame implements SyncStatusListener {
 
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final int LOG_LINE_LIMIT = 500;
-    private static final int ERROR_ROWS = 2;
+    private static final int ERROR_ROWS = 4;
 
     private final JFrame frame = new JFrame("WoW Sirus Auction Client");
 
@@ -45,6 +45,9 @@ public class MainFrame implements SyncStatusListener {
 
     private Runnable saveAction = () -> { };
     private Runnable syncAction = () -> { };
+
+    /** True while the error area shows a synchronization failure rather than a settings error. */
+    private boolean syncErrorVisible;
 
     public MainFrame(Config config) {
         this.config = config;
@@ -94,7 +97,10 @@ public class MainFrame implements SyncStatusListener {
     }
 
     public void showConfigErrors(List<String> errors) {
-        onEventDispatchThread(() -> errorArea.setText(String.join(System.lineSeparator(), errors)));
+        onEventDispatchThread(() -> {
+            syncErrorVisible = false;
+            errorArea.setText(String.join(System.lineSeparator(), errors));
+        });
     }
 
     public void appendLog(String message) {
@@ -104,6 +110,34 @@ public class MainFrame implements SyncStatusListener {
     @Override
     public void onSync(SyncOutcome outcome) {
         appendLog(describe(outcome));
+
+        if (outcome.success()) {
+            clearSyncError();
+        } else {
+            showSyncError(outcome.message());
+        }
+    }
+
+    /**
+     * Repeats a failed synchronization in the red error area, not only in the scrolling status log.
+     * A wrong key or a tariff without synchronization is otherwise visible only in the console.
+     */
+    private void showSyncError(String message) {
+        onEventDispatchThread(() -> {
+            syncErrorVisible = true;
+            errorArea.setText(message);
+        });
+    }
+
+    /** Clears the error area only when it holds a synchronization error, never a settings error. */
+    private void clearSyncError() {
+        onEventDispatchThread(() -> {
+            if (!syncErrorVisible) {
+                return;
+            }
+            syncErrorVisible = false;
+            errorArea.setText("");
+        });
     }
 
     private void appendLine(String message) {
@@ -259,6 +293,9 @@ public class MainFrame implements SyncStatusListener {
         buttons.add(syncButton);
 
         JPanel panel = new JPanel(new BorderLayout(0, 4));
+        // BorderLayout only puts space between its regions, never around them, so without this the
+        // buttons and the error text sit flush against the bottom and right edges of the window.
+        panel.setBorder(BorderFactory.createEmptyBorder(0, 10, 8, 10));
         panel.add(errorArea, BorderLayout.CENTER);
         panel.add(buttons, BorderLayout.SOUTH);
         return panel;

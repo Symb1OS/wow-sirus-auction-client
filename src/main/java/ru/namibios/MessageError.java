@@ -57,4 +57,17 @@ public class MessageError {
     public static final String SERVER_STATUS = "сервер вернул код ";
 
     public static final String NO_SERVER_RESPONSE = "нет ответа от сервера";
+
+    public static final String INVALID_KEY =
+            "Ключ синхронизации недействителен. Скопируйте актуальный ключ в личном кабинете "
+                    + "(Настройки > Синхронизация аукциона), вставьте его в поле «Ключ синхронизации» "
+                    + "и нажмите «Сохранить».";
+
+    public static final String TARIFF_FORBIDDEN =
+            "Синхронизация доступна только на тарифах PREMIUM и PRO. "
+                    + "Оформите подписку на сайте, затем нажмите «Сохранить».";
+
+    public static final String RATE_LIMITED =
+            "Сервер отклонил загрузку: слишком частые попытки. "
+                    + "Следующая попытка пройдёт по расписанию.";
 }

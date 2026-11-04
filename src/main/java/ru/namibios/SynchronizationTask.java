@@ -12,6 +12,10 @@ public class SynchronizationTask implements Runnable {
 
     private static final List<Integer> SUCCESS_STATUSES = List.of(200, 409);
 
+    private static final int UNAUTHORIZED = 401;
+    private static final int FORBIDDEN = 403;
+    private static final int TOO_MANY_REQUESTS = 429;
+
     private final String name;
     private final String displayName;
     private final Processor processor;
@@ -51,8 +55,7 @@ public class SynchronizationTask implements Runnable {
             }
 
             log.error("synchronization failed, status: {}", status);
-            return outcome(false, status,
-                    status == null ? MessageError.NO_SERVER_RESPONSE : MessageError.SERVER_STATUS + status);
+            return outcome(false, status, failureMessage(status));
 
         } catch (Exception e) {
             log.error("", e);
@@ -60,6 +63,23 @@ public class SynchronizationTask implements Runnable {
         } finally {
             log.info("end {} synchronization", name);
         }
+    }
+
+    /**
+     * Turns the server status into a message the user can act on. The backend answers 401 for an
+     * unknown key, 403 for a tariff without synchronization and 429 for too frequent uploads; any
+     * other status stays a plain code, because there is nothing the user could do about it.
+     */
+    private static String failureMessage(Integer status) {
+        if (status == null) {
+            return MessageError.NO_SERVER_RESPONSE;
+        }
+        return switch (status) {
+            case UNAUTHORIZED -> MessageError.INVALID_KEY;
+            case FORBIDDEN -> MessageError.TARIFF_FORBIDDEN;
+            case TOO_MANY_REQUESTS -> MessageError.RATE_LIMITED;
+            default -> MessageError.SERVER_STATUS + status;
+        };
     }
 
     private SyncOutcome outcome(boolean success, Integer status, String message) {
