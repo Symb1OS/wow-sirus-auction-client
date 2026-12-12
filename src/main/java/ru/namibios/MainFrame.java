@@ -1,11 +1,15 @@
 package ru.namibios;
 
+import lombok.extern.slf4j.Slf4j;
+
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -20,6 +24,7 @@ import java.util.stream.Stream;
  * Every public method is safe to call from any thread - the components are only ever touched on
  * the event dispatch thread.
  */
+@Slf4j
 public class MainFrame implements SyncStatusListener {
 
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
@@ -85,6 +90,7 @@ public class MainFrame implements SyncStatusListener {
     public MainFrame(Config config) {
         this.config = config;
 
+        setWindowIcon();
         fillFields(config);
         buildLayout();
 
@@ -115,6 +121,19 @@ public class MainFrame implements SyncStatusListener {
         frame.setMinimumSize(new Dimension(520, 360));
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
+    }
+
+    /** Uses the launcher's "N" logo; a missing resource must not stop the window from opening. */
+    private void setWindowIcon() {
+        try (InputStream icon = MainFrame.class.getResourceAsStream("app-icon.png")) {
+            if (icon == null) {
+                log.warn("Client icon resource is missing");
+                return;
+            }
+            frame.setIconImage(new ImageIcon(icon.readAllBytes()).getImage());
+        } catch (IOException e) {
+            log.warn("Cannot load client icon", e);
+        }
     }
 
     /**
