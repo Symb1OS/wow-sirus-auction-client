@@ -465,11 +465,11 @@ public class MainFrame implements SyncStatusListener {
         stylePrimaryButton(syncButton, theme);
         styleSecondaryButton(browseButton, theme);
 
-        addRow(panel, 0, "Ключ синхронизации:", keyField, null);
-        addRow(panel, 1, "Папка игры:", gamePathField, browseButton);
-        addRow(panel, 2, "Аккаунт:", accountBox, null);
-        addRow(panel, 3, "Интервал синхронизации цен, сек:", priceScheduleField, null);
-        addRow(panel, 4, "Интервал синхронизации лотов, сек:", historyScheduleField, null);
+        addRow(panel, 0, "Ключ синхронизации:", 'K', keyField, null);
+        addRow(panel, 1, "Папка игры:", 'P', gamePathField, browseButton);
+        addRow(panel, 2, "Аккаунт:", 'A', accountBox, null);
+        addRow(panel, 3, "Интервал синхронизации цен, сек:", 'C', priceScheduleField, null);
+        addRow(panel, 4, "Интервал синхронизации лотов, сек:", 'L', historyScheduleField, null);
 
         // IDEA uses plain text labels, no etched borders and flat buttons. Explicit styling avoids
         // the platform L&F overriding UIManager defaults after the theme is installed. This runs after
@@ -484,16 +484,22 @@ public class MainFrame implements SyncStatusListener {
         return panel;
     }
 
-    private void addRow(JPanel panel, int row, String label, JComponent field, JComponent trailing) {
+    private void addRow(JPanel panel, int row, String label, char mnemonic,
+            JComponent field, JComponent trailing) {
         GridBagConstraints constraints = new GridBagConstraints();
         constraints.insets = new Insets(4, 6, 4, 6);
         constraints.anchor = GridBagConstraints.WEST;
         constraints.fill = GridBagConstraints.HORIZONTAL;
         constraints.gridy = row;
 
+        JLabel caption = new JLabel(label);
+        // Associates the caption with its field for assistive technologies and lets a keyboard
+        // user jump straight to it with Alt+mnemonic (WCAG SC 1.3.1, 2.1.1).
+        caption.setLabelFor(field);
+        caption.setDisplayedMnemonic(mnemonic);
         constraints.gridx = 0;
         constraints.weightx = 0;
-        panel.add(new JLabel(label), constraints);
+        panel.add(caption, constraints);
 
         constraints.gridx = 1;
         constraints.weightx = 1;

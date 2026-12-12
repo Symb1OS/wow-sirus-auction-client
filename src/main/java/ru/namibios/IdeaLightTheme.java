@@ -19,8 +19,11 @@ public final class IdeaLightTheme implements UiTheme {
     private static final Color WINDOW_BACKGROUND = new Color(250, 250, 250);
     private static final Color FIELD_BACKGROUND = new Color(255, 255, 255);
     private static final Color TEXT = new Color(60, 60, 60);
-    private static final Color BORDER = new Color(201, 201, 201);
-    private static final Color ACCENT = new Color(74, 134, 232);
+    // Field outlines need 3:1 against white (WCAG SC 1.4.11); decorative section rules do not.
+    private static final Color BORDER = new Color(140, 140, 140);
+    private static final Color SECTION_LINE = new Color(201, 201, 201);
+    // Dark enough for white button text to clear WCAG AA (4.5:1), unlike IDEA's lighter blue.
+    private static final Color ACCENT = new Color(47, 111, 208);
     private static final Color SECTION_TITLE = new Color(104, 104, 104);
 
     private static final Font UI_FONT = new Font(Font.DIALOG, Font.PLAIN, 13);
@@ -49,7 +52,7 @@ public final class IdeaLightTheme implements UiTheme {
         UIManager.put("Label.foreground", TEXT);
         UIManager.put("OptionPane.background", WINDOW_BACKGROUND);
         UIManager.put("TitledBorder.titleColor", SECTION_TITLE);
-        UIManager.put("TitledBorder.border", BorderFactory.createLineBorder(BORDER));
+        UIManager.put("TitledBorder.border", BorderFactory.createLineBorder(SECTION_LINE));
     }
 
     @Override
@@ -95,7 +98,7 @@ public final class IdeaLightTheme implements UiTheme {
     @Override
     public Border sectionBorder(String title) {
         // IDEA uses a flat caption above a thin rule rather than a heavy engraved TitledBorder.
-        return new SectionBorder(title, SECTION_TITLE, UI_FONT, BORDER);
+        return new SectionBorder(title, SECTION_TITLE, UI_FONT, SECTION_LINE);
     }
 
     /** A caption drawn over a thin horizontal rule, with no 3D etching. */
