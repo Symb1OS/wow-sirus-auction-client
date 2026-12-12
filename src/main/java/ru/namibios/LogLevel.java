@@ -9,10 +9,11 @@ import java.awt.Color;
 public enum LogLevel {
 
     SYSTEM(null),
-    SUCCESS(new Color(0, 128, 0)),
-    // Dark enough to clear WCAG AA contrast (4.5:1) on the white text-pane background.
-    ATTENTION(new Color(166, 95, 0)),
-    ERROR(new Color(190, 30, 30));
+    // Semantic status palette (Material Design 3 / Tailwind tones 700): a coherent green/amber/red
+    // triad with matched weight and at least 4.5:1 contrast on the white log background.
+    SUCCESS(new Color(25, 135, 84)),      // green 700
+    ATTENTION(new Color(180, 83, 9)),     // amber 700 - warmer than a dirty rust orange
+    ERROR(new Color(190, 18, 60));        // rose 700
 
     private final Color color;
 
