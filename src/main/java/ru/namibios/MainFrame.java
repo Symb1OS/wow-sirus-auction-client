@@ -3,6 +3,7 @@ package ru.namibios;
 import lombok.extern.slf4j.Slf4j;
 
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.SimpleAttributeSet;
@@ -99,6 +100,7 @@ public class MainFrame implements SyncStatusListener {
     public MainFrame(Config config) {
         this.config = config;
 
+        ThemeManager.current().install();
         setWindowIcon();
         fillFields(config);
         buildLayout();
@@ -450,14 +452,31 @@ public class MainFrame implements SyncStatusListener {
     }
 
     private JPanel buildFieldsPanel() {
+        UiTheme theme = ThemeManager.current();
         JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(BorderFactory.createTitledBorder("Настройки"));
+        panel.setBackground(theme.windowBackground());
+        panel.setBorder(theme.sectionBorder("Настройки"));
+        styleControls(theme, keyField, gamePathField, accountBox, priceScheduleField,
+                historyScheduleField, browseButton, syncButton);
+
+        stylePrimaryButton(syncButton, theme);
+        styleSecondaryButton(browseButton, theme);
 
         addRow(panel, 0, "Ключ синхронизации:", keyField, null);
         addRow(panel, 1, "Папка игры:", gamePathField, browseButton);
         addRow(panel, 2, "Аккаунт:", accountBox, null);
         addRow(panel, 3, "Интервал синхронизации цен, сек:", priceScheduleField, null);
         addRow(panel, 4, "Интервал синхронизации лотов, сек:", historyScheduleField, null);
+
+        // IDEA uses plain text labels, no etched borders and flat buttons. Explicit styling avoids
+        // the platform L&F overriding UIManager defaults after the theme is installed. This runs after
+        // addRow(), which is what actually creates the labels.
+        for (Component component : panel.getComponents()) {
+            if (component instanceof JLabel label) {
+                label.setForeground(theme.textColor());
+                label.setFont(theme.uiFont());
+            }
+        }
 
         return panel;
     }
@@ -485,35 +504,79 @@ public class MainFrame implements SyncStatusListener {
     }
 
     private JScrollPane buildLogPanel() {
+        UiTheme theme = ThemeManager.current();
         logArea.setEditable(false);
-        logArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        logArea.setFont(theme.logFont());
+        logArea.setBackground(theme.fieldBackground());
+        logArea.setForeground(theme.textColor());
+        logArea.setBorder(new EmptyBorder(4, 6, 4, 6));
         // A JTextPane wraps at the width of its scroll pane; a larger preferred size keeps long
         // messages readable without forcing a horizontal scrollbar.
         logArea.setPreferredSize(new Dimension(620, 220));
 
         JScrollPane scrollPane = new JScrollPane(logArea);
         scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scrollPane.setBorder(BorderFactory.createTitledBorder("Статус синхронизации"));
+        scrollPane.setBackground(theme.windowBackground());
+        scrollPane.getViewport().setBackground(theme.fieldBackground());
+        scrollPane.setBorder(theme.sectionBorder("Статус синхронизации"));
         return scrollPane;
     }
 
     private JPanel buildBottomPanel() {
+        UiTheme theme = ThemeManager.current();
         errorArea.setEditable(false);
         errorArea.setOpaque(false);
-        errorArea.setForeground(Color.RED);
+        errorArea.setForeground(LogLevel.ERROR.color());
+        errorArea.setFont(theme.uiFont());
         errorArea.setLineWrap(true);
         errorArea.setWrapStyleWord(true);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        buttons.setBackground(theme.windowBackground());
+        stylePrimaryButton(syncButton, theme);
         buttons.add(syncButton);
 
         JPanel panel = new JPanel(new BorderLayout(0, 4));
+        panel.setBackground(theme.windowBackground());
         // BorderLayout only puts space between its regions, never around them, so without this the
         // buttons and the error text sit flush against the bottom and right edges of the window.
-        panel.setBorder(BorderFactory.createEmptyBorder(0, 10, 8, 10));
+        panel.setBorder(new EmptyBorder(0, 10, 8, 10));
         panel.add(errorArea, BorderLayout.CENTER);
         panel.add(buttons, BorderLayout.SOUTH);
         return panel;
+    }
+
+    /** Applies the active theme to every control, so a new theme needs no changes in this class. */
+    private static void styleControls(UiTheme theme, JComponent... controls) {
+        for (JComponent control : controls) {
+            control.setBackground(theme.fieldBackground());
+            control.setForeground(theme.textColor());
+            control.setFont(theme.uiFont());
+            control.setBorder(BorderFactory.createLineBorder(theme.borderColor()));
+        }
+    }
+
+    /** The primary action is the blue accent seen in the reference dialog. */
+    private static void stylePrimaryButton(JButton button, UiTheme theme) {
+        styleButton(button, theme, theme.accentColor(), Color.WHITE, true);
+    }
+
+    /** Secondary actions stay flat and pale, like «Cancel» and «Apply» in the reference. */
+    private static void styleSecondaryButton(JButton button, UiTheme theme) {
+        styleButton(button, theme, theme.fieldBackground(), theme.textColor(), false);
+    }
+
+    private static void styleButton(JButton button, UiTheme theme, Color background,
+            Color foreground, boolean primary) {
+        button.setBackground(background);
+        button.setForeground(foreground);
+        button.setFont(theme.uiFont());
+        button.setBorder(primary
+                ? BorderFactory.createEmptyBorder(6, 14, 6, 14)
+                : BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(theme.borderColor()),
+                        BorderFactory.createEmptyBorder(5, 12, 5, 12)));
+        button.setFocusPainted(false);
     }
 
     /** Treats any change of a field document as an edit that is to be committed once it settles. */
