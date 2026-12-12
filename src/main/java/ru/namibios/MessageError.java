@@ -50,6 +50,11 @@ public class MessageError {
 
     public static final String SYNC_SUCCESS = "синхронизация прошла успешно";
 
+    /** Server answered 409: the uploaded Auctionator.lua was already synchronized. */
+    public static final String SYNC_DUPLICATE =
+            "Такой файл уже синхронизирован. Чтобы обновить данные, сделайте скан аукциона через "
+                    + "Auctionator, а затем релог (/reload) в игре.";
+
     public static final String SYNC_FAILURE_PREFIX = "ошибка: ";
 
     public static final String SYNC_FAILED = "ошибка синхронизации, подробности в logs\\application.log";

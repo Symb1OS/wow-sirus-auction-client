@@ -38,6 +38,9 @@ public class MainFrame implements SyncStatusListener {
     /** How long a field must stay unchanged before its value is committed. */
     private static final int SAVE_DELAY_MS = 1000;
 
+    /** HTTP 409: the backend already has this exact Auctionator.lua upload. */
+    static final int CONFLICT = 409;
+
     private final JFrame frame = new JFrame("WoW Sirus Auction Client");
 
     private final JTextField keyField = new JTextField();
@@ -306,9 +309,12 @@ public class MainFrame implements SyncStatusListener {
         return time + "  " + outcome.name() + " — " + result(outcome);
     }
 
-    private String result(SyncOutcome outcome) {
+    static String result(SyncOutcome outcome) {
         if (!outcome.success()) {
             return MessageError.SYNC_FAILURE_PREFIX + failureReason(outcome.message());
+        }
+        if (Integer.valueOf(CONFLICT).equals(outcome.status())) {
+            return MessageError.SYNC_DUPLICATE;
         }
         return outcome.status() == null
                 ? MessageError.SYNC_SUCCESS

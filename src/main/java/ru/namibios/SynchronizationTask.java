@@ -16,6 +16,9 @@ public class SynchronizationTask implements Runnable {
     private static final int FORBIDDEN = 403;
     private static final int TOO_MANY_REQUESTS = 429;
 
+    /** The backend already has this exact upload; the GUI log explains how to get fresh data. */
+    private static final int DUPLICATE = 409;
+
     private final String name;
     private final String displayName;
     private final Processor processor;
@@ -50,7 +53,11 @@ public class SynchronizationTask implements Runnable {
 
             Integer status = processor.request(httpService, bytes);
             if (status != null && SUCCESS_STATUSES.contains(status)) {
-                log.info("synchronization success");
+                if (status == DUPLICATE) {
+                    log.info("duplicate file, already synchronized; rescan in Auctionator and /reload to refresh");
+                } else {
+                    log.info("synchronization success");
+                }
                 return outcome(true, status, null);
             }
 
