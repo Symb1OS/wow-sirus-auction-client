@@ -5,6 +5,9 @@ import lombok.extern.slf4j.Slf4j;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.SimpleAttributeSet;
+import javax.swing.text.StyleConstants;
+import javax.swing.text.StyledDocument;
 import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -41,6 +44,9 @@ public class MainFrame implements SyncStatusListener {
     /** HTTP 409: the backend already has this exact Auctionator.lua upload. */
     static final int CONFLICT = 409;
 
+    /** HTTP 429: the backend asked to slow down; a temporary hint, not a broken configuration. */
+    static final int TOO_MANY_REQUESTS = 429;
+
     private final JFrame frame = new JFrame("WoW Sirus Auction Client");
 
     private final JTextField keyField = new JTextField();
@@ -49,7 +55,7 @@ public class MainFrame implements SyncStatusListener {
     private final JTextField priceScheduleField = new JTextField();
     private final JTextField historyScheduleField = new JTextField();
 
-    private final JTextArea logArea = new JTextArea();
+    private final JTextPane logArea = new JTextPane();
 
     /** What the log holds. The view renders it on every message; how much is kept is decided here. */
     private final MessageLog messageLog = new MessageLog(LOG_MESSAGE_LIMIT);
@@ -120,8 +126,9 @@ public class MainFrame implements SyncStatusListener {
         });
 
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setSize(660, 480);
-        frame.setMinimumSize(new Dimension(520, 360));
+        // Sized for the widest settings label, the full six-row error area and a readable log at once.
+        frame.setSize(760, 620);
+        frame.setMinimumSize(new Dimension(700, 520));
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
     }
@@ -203,12 +210,17 @@ public class MainFrame implements SyncStatusListener {
     }
 
     public void appendLog(String message) {
-        onEventDispatchThread(() -> appendLine(message));
+        appendLog(message, LogLevel.SYSTEM);
+    }
+
+    /** Appends a message with the level that decides its colour in the log. */
+    private void appendLog(String message, LogLevel level) {
+        onEventDispatchThread(() -> appendLine(message, level));
     }
 
     @Override
     public void onSync(SyncOutcome outcome) {
-        appendLog(describe(outcome));
+        appendLog(describe(outcome), logLevel(outcome));
 
         if (outcome.success()) {
             clearSyncError();
@@ -294,19 +306,57 @@ public class MainFrame implements SyncStatusListener {
         refreshAccounts(selectedAccount());
     }
 
-    private void appendLine(String message) {
-        messageLog.add(message);
+    private void appendLine(String message, LogLevel level) {
+        messageLog.add(message, level);
         // The whole log is rendered instead of being appended to and trimmed: the trim used to count the
         // rows a wrapped message occupies, so it dropped far more messages than intended on a narrow
         // window and could leave a fragment of one behind. Rebuilding 500 messages costs nothing at the
         // rate messages arrive here (one per synchronization attempt).
-        logArea.setText(messageLog.text() + System.lineSeparator());
-        logArea.setCaretPosition(logArea.getDocument().getLength());
+        StyledDocument document = logArea.getStyledDocument();
+        try {
+            document.remove(0, document.getLength());
+            for (MessageLog.Entry entry : messageLog.entries()) {
+                document.insertString(document.getLength(), entry.text() + System.lineSeparator(),
+                        attributes(entry.level()));
+            }
+        } catch (javax.swing.text.BadLocationException e) {
+            // The document was just cleared and the offsets come straight from it; this cannot happen
+            // unless the view is changed underneath us. Never let a log write break the caller.
+            log.error("Cannot render the status log", e);
+        }
+        logArea.setCaretPosition(document.getLength());
+    }
+
+    /** Package-private so the colour mapping can be tested without starting Swing. */
+    static SimpleAttributeSet attributes(LogLevel level) {
+        SimpleAttributeSet attributes = new SimpleAttributeSet();
+        Color color = level == null ? null : level.color();
+        // Do not write a null attribute: StyleConstants.getForeground() would report black for it,
+        // whereas an absent attribute lets the text pane keep its own default text colour.
+        if (color != null) {
+            StyleConstants.setForeground(attributes, color);
+        }
+        return attributes;
     }
 
     private String describe(SyncOutcome outcome) {
         String time = TIME_FORMAT.format(LocalDateTime.ofInstant(outcome.at(), ZoneId.systemDefault()));
         return time + "  " + outcome.name() + " — " + result(outcome);
+    }
+
+    /**
+     * The colour of a synchronization result: green for a successful upload, orange when the user should
+     * pay attention (a duplicate file or rate limiting), red for everything else that failed.
+     */
+    static LogLevel logLevel(SyncOutcome outcome) {
+        if (!outcome.success()) {
+            return Integer.valueOf(TOO_MANY_REQUESTS).equals(outcome.status())
+                    ? LogLevel.ATTENTION
+                    : LogLevel.ERROR;
+        }
+        return Integer.valueOf(CONFLICT).equals(outcome.status())
+                ? LogLevel.ATTENTION
+                : LogLevel.SUCCESS;
     }
 
     static String result(SyncOutcome outcome) {
@@ -436,10 +486,10 @@ public class MainFrame implements SyncStatusListener {
 
     private JScrollPane buildLogPanel() {
         logArea.setEditable(false);
-        // Lines wrap to the width of the window instead of producing a horizontal scrollbar.
-        logArea.setLineWrap(true);
-        logArea.setWrapStyleWord(true);
         logArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        // A JTextPane wraps at the width of its scroll pane; a larger preferred size keeps long
+        // messages readable without forcing a horizontal scrollbar.
+        logArea.setPreferredSize(new Dimension(620, 220));
 
         JScrollPane scrollPane = new JScrollPane(logArea);
         scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);

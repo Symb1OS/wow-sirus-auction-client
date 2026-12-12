@@ -2,6 +2,8 @@ package ru.namibios;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -54,5 +56,36 @@ class MessageLogTest {
     @Test
     void constructor_rejectsALimitThatWouldKeepNothing() {
         assertThrows(IllegalArgumentException.class, () -> new MessageLog(0));
+    }
+
+    @Test
+    void add_defaultsToSystemLevel() {
+        MessageLog log = new MessageLog(2);
+
+        log.add("system");
+
+        assertEquals(List.of(new MessageLog.Entry("system", LogLevel.SYSTEM)), log.entries());
+    }
+
+    @Test
+    void entries_keepTheLevelAlongsideEachMessage() {
+        MessageLog log = new MessageLog(2);
+
+        log.add("ok", LogLevel.SUCCESS);
+        log.add("careful", LogLevel.ATTENTION);
+
+        assertEquals(List.of(
+                new MessageLog.Entry("ok", LogLevel.SUCCESS),
+                new MessageLog.Entry("careful", LogLevel.ATTENTION)), log.entries());
+    }
+
+    @Test
+    void text_ignoresLevels() {
+        MessageLog log = new MessageLog(2);
+
+        log.add("first", LogLevel.SUCCESS);
+        log.add("second", LogLevel.ERROR);
+
+        assertEquals("first" + System.lineSeparator() + "second", log.text());
     }
 }
