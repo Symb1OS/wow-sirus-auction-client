@@ -350,8 +350,8 @@ public class MainFrame implements SyncStatusListener {
     }
 
     /**
-     * The colour of a synchronization result: green for a successful upload, orange when the user should
-     * pay attention (a duplicate file or rate limiting), red for everything else that failed.
+     * The colour of a synchronization result: green for a successful upload, amber when the user should
+     * pay attention (a duplicate file or rate limiting), rose red for everything else that failed.
      */
     static LogLevel logLevel(SyncOutcome outcome) {
         if (!outcome.success()) {
@@ -567,7 +567,7 @@ public class MainFrame implements SyncStatusListener {
 
     /** The primary action is the blue accent seen in the reference dialog. */
     private static void stylePrimaryButton(JButton button, UiTheme theme) {
-        styleButton(button, theme, theme.accentColor(), Color.WHITE, true);
+        styleButton(button, theme, theme.accentColor(), theme.onAccentColor(), true);
     }
 
     /** Secondary actions stay flat and pale, like «Cancel» and «Apply» in the reference. */

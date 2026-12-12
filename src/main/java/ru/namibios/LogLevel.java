@@ -12,7 +12,7 @@ public enum LogLevel {
     // Semantic status palette (Material Design 3 / Tailwind tones 700): a coherent green/amber/red
     // triad with matched weight and at least 4.5:1 contrast on the white log background.
     SUCCESS(new Color(25, 135, 84)),      // green 700
-    ATTENTION(new Color(180, 83, 9)),     // amber 700 - warmer than a dirty rust orange
+    ATTENTION(new Color(180, 83, 9)),     // amber 700 - conventional warning/attention hue
     ERROR(new Color(190, 18, 60));        // rose 700
 
     private final Color color;

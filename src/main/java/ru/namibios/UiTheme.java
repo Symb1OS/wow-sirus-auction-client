@@ -26,6 +26,9 @@ public interface UiTheme {
 
     Color accentColor();
 
+    /** Text colour for controls filled with {@link #accentColor()}, e.g. the primary button. */
+    Color onAccentColor();
+
     Color sectionTitleColor();
 
     Font uiFont();

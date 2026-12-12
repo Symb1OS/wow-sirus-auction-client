@@ -81,6 +81,12 @@ public final class IdeaLightTheme implements UiTheme {
     }
 
     @Override
+    public Color onAccentColor() {
+        // White on the darkened accent is 4.88:1 - WCAG AA for normal text.
+        return Color.WHITE;
+    }
+
+    @Override
     public Color sectionTitleColor() {
         return SECTION_TITLE;
     }
