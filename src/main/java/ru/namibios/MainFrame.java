@@ -3,6 +3,7 @@ package ru.namibios;
 import lombok.extern.slf4j.Slf4j;
 
 import javax.swing.*;
+import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -10,6 +11,8 @@ import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.StyledDocument;
 import java.awt.*;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
@@ -571,12 +574,27 @@ public class MainFrame implements SyncStatusListener {
         button.setBackground(background);
         button.setForeground(foreground);
         button.setFont(theme.uiFont());
-        button.setBorder(primary
-                ? BorderFactory.createEmptyBorder(6, 14, 6, 14)
-                : BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(theme.borderColor()),
-                        BorderFactory.createEmptyBorder(5, 12, 5, 12)));
+        // 8px of padding puts the secondary button over the 40px hit-area guideline; the primary
+        // button is already tall enough from the log panel's bottom row.
+        Border padding = BorderFactory.createEmptyBorder(8, 14, 8, 14);
+        button.setBorder(primary ? padding : BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(theme.borderColor()), padding));
         button.setFocusPainted(false);
+        // setFocusPainted(false) hides the OS focus ring, so drawing one explicitly keeps the
+        // keyboard focus visible without resorting to a native-looking button.
+        button.addFocusListener(new FocusListener() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                button.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(theme.accentColor(), 2), padding));
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                button.setBorder(primary ? padding : BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(theme.borderColor()), padding));
+            }
+        });
     }
 
     /** Treats any change of a field document as an edit that is to be committed once it settles. */
