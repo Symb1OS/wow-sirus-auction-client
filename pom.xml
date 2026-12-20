@@ -108,6 +108,7 @@
                                     <directory>./</directory>
                                     <includes>
                                         <include>run.bat</include>
+                                        <include>run.sh</include>
                                         <include>README.txt</include>
                                     </includes>
                                 </resource>

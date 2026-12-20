@@ -26,6 +26,12 @@
 3. Запустите `run.bat`
 4. Заполните настройки в окне программы — они сохраняются автоматически (см. раздел **Настройка**)
 
+### Linux
+
+1. Скачайте и распакуйте архив
+2. Запустите `./run.sh` (скрипт executable; при необходимости `chmod +x run.sh`)
+3. JRE should be unpacked into `../jre` (directly or in a single subdirectory with `bin/java`); the script uses it automatically. Клиент — headless, настройки задаются через `-D` или окно программы.
+
 ## ⚙️ Настройка
 
 ### 1. Получите ключ синхронизации
