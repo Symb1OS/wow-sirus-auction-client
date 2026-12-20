@@ -1,0 +1,3 @@
+# Windows entry scripts must keep CRLF: cmd reads LF-only lines containing
+# UTF-8 Cyrillic as continuations and executes the tails as commands.
+run.bat text eol=crlf
