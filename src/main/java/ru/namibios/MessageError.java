@@ -50,6 +50,15 @@ public class MessageError {
 
     public static final String SYNC_SUCCESS = "синхронизация прошла успешно";
 
+    public static final String SYNC_SUCCESS_UPDATED = "синхронизация прошла успешно, обновлено записей: %d";
+
+    public static final String SYNC_SUCCESS_NO_CHANGES =
+            "синхронизация прошла успешно, данные не изменились, файл принят";
+
+    public static final String SYNC_SCAN_TIME = "; скан от %s UTC";
+
+    public static final String SYNC_SCAN_STALE = "; скан старый, сделайте новый в Auctionator и /reload";
+
     /** Server answered 409: the uploaded Auctionator.lua was already synchronized. */
     public static final String SYNC_DUPLICATE =
             "Такой файл уже синхронизирован. Чтобы обновить данные, сделайте скан аукциона через "

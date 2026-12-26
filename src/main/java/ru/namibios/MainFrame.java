@@ -18,8 +18,11 @@ import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -35,6 +38,8 @@ import java.util.stream.Stream;
 public class MainFrame implements SyncStatusListener {
 
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
+    private static final DateTimeFormatter SCAN_TIME_FORMAT = DateTimeFormatter.ofPattern("dd.MM HH:mm");
+    private static final Duration STALE_SCAN_THRESHOLD = Duration.ofHours(12);
 
     /** How many recent messages the log keeps; older ones are dropped whole, never cut in half. */
     private static final int LOG_MESSAGE_LIMIT = 500;
@@ -371,9 +376,27 @@ public class MainFrame implements SyncStatusListener {
         if (Integer.valueOf(CONFLICT).equals(outcome.status())) {
             return MessageError.SYNC_DUPLICATE;
         }
-        return outcome.status() == null
-                ? MessageError.SYNC_SUCCESS
-                : MessageError.SYNC_SUCCESS + " (HTTP " + outcome.status() + ")";
+        if (outcome.updatedCount() == null) {
+            return outcome.status() == null
+                    ? MessageError.SYNC_SUCCESS
+                    : MessageError.SYNC_SUCCESS + " (HTTP " + outcome.status() + ")";
+        }
+        StringBuilder message = new StringBuilder(outcome.updatedCount() == 0
+                ? MessageError.SYNC_SUCCESS_NO_CHANGES
+                : String.format(MessageError.SYNC_SUCCESS_UPDATED, outcome.updatedCount()));
+        appendScanInfo(message, outcome.scanTimestamp(), outcome.at());
+        return message.toString();
+    }
+
+    private static void appendScanInfo(StringBuilder message, Instant scanTimestamp, Instant reference) {
+        if (scanTimestamp == null) {
+            return;
+        }
+        String formatted = SCAN_TIME_FORMAT.format(scanTimestamp.atZone(ZoneOffset.UTC));
+        message.append(String.format(MessageError.SYNC_SCAN_TIME, formatted));
+        if (reference != null && scanTimestamp.isBefore(reference.minus(STALE_SCAN_THRESHOLD))) {
+            message.append(MessageError.SYNC_SCAN_STALE);
+        }
     }
 
     /**

@@ -84,6 +84,7 @@ public class SchedulerManager {
     }
 
     private SynchronizationTask historyTask() {
-        return new SynchronizationTask(HISTORY_STREAM, HISTORY_LABEL, HttpService::uploadHistory, listener);
+        return new SynchronizationTask(HISTORY_STREAM, HISTORY_LABEL,
+                (http, bytes) -> new HttpService.UploadResult(http.uploadHistory(bytes), null), listener);
     }
 }

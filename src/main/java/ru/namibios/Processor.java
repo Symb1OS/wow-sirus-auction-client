@@ -1,5 +1,5 @@
 package ru.namibios;
 
 public interface Processor {
-    Integer request(HttpService httpService, byte[] bytes);
+    HttpService.UploadResult request(HttpService httpService, byte[] bytes);
 }

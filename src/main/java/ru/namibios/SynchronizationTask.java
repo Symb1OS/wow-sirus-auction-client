@@ -51,14 +51,22 @@ public class SynchronizationTask implements Runnable {
 
             byte[] bytes = Files.readAllBytes(auctionFile);
 
-            Integer status = processor.request(httpService, bytes);
+            HttpService.UploadResult upload = processor.request(httpService, bytes);
+            Integer status = upload == null ? null : upload.status();
             if (status != null && SUCCESS_STATUSES.contains(status)) {
                 if (status == DUPLICATE) {
                     log.info("duplicate file, already synchronized; rescan in Auctionator and /reload to refresh");
                 } else {
                     log.info("synchronization success");
                 }
-                return outcome(true, status, null);
+                SyncResponse response = upload.response();
+                if (response != null && !response.success()) {
+                    log.error("synchronization rejected by server: {}", response.message());
+                    return outcome(false, status, failureReason(response.message()));
+                }
+                return outcome(true, status, null,
+                        response == null ? null : response.updatedCount(),
+                        response == null ? null : response.scanTimestamp());
             }
 
             log.error("synchronization failed, status: {}", status);
@@ -77,6 +85,10 @@ public class SynchronizationTask implements Runnable {
      * unknown key, 403 for a tariff without synchronization and 429 for too frequent uploads; any
      * other status stays a plain code, because there is nothing the user could do about it.
      */
+    private static String failureReason(String message) {
+        return message == null || message.isBlank() ? MessageError.SYNC_FAILED : message;
+    }
+
     private static String failureMessage(Integer status) {
         if (status == null) {
             return MessageError.NO_SERVER_RESPONSE;
@@ -90,7 +102,12 @@ public class SynchronizationTask implements Runnable {
     }
 
     private SyncOutcome outcome(boolean success, Integer status, String message) {
-        return new SyncOutcome(displayName, success, status, message, Instant.now());
+        return outcome(success, status, message, null, null);
+    }
+
+    private SyncOutcome outcome(boolean success, Integer status, String message,
+                                Integer updatedCount, Instant scanTimestamp) {
+        return new SyncOutcome(displayName, success, status, message, Instant.now(), updatedCount, scanTimestamp);
     }
 
     private void notifyListener(SyncOutcome outcome) {
