@@ -1,0 +1,7 @@
+{
+  "repoId": "wow-circle-auction-client",
+  "storeSource": true,
+  "exclude": [
+    "target/"
+  ]
+}
